@@ -22,6 +22,10 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 | Chat between two boards | Needs a second board |
 | Non-ESP32 version | Research only. MediaTek MT7922 is the best candidate |
 
+## Tests
+
+- [Test 1](docs/test-1/README.md), 2026-12-28, **pass**: the ESP32-S3 transmits LoRa and a classic ESP32 receives (detects) it.
+
 ## Running on power alone
 
 Both boards work with only power connected, in any order. **[here]**
