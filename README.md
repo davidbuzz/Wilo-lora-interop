@@ -31,7 +31,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 
 Both boards work with only power connected, in any order. **[here]**
 
-- **ESP32-S3:** sends a LoRa burst every second at 2439.5 MHz, SF7, 812.5 kHz, lowest power. Red LED while sending.
+- **ESP32-S3:** sends a LoRa burst every second at 2439.5 MHz, SF7, 812.5 kHz, lowest power. Its LED lights while sending.
   This is `main/diagnostics/beacon.h`; turn it off with `ESP_SDR_BEACON=n`. A serial command pauses it for 10 seconds,
   and `CHAT` holds it off until `/exit`.
 - **Classic ESP32:** listens and lights its blue LED while it hears LoRa. Sending `SYNC` over serial switches it to the
@@ -124,7 +124,8 @@ Each slice was compared with the signal the firmware should send.
 ### Transmit LED
 
 The S3's RGB LED lights while a LoRa frame is on the air (`main/diagnostics/tx_led.h`). It is GPIO 48 on the
-ESP32-S3-DevKitM-1; change `ESP_SDR_TX_LED_GPIO` for other boards. This board's LED takes red first, not green first.
+ESP32-S3-DevKitM-1; change `ESP_SDR_TX_LED_GPIO` for other boards. The code is meant to show red but
+this board shows green, so the colour order in `tx_led.h` is probably wrong for it.
 The prebuilt images in `esp32s3-lora24/firmware/` include it and the power-on beacon.
 
 ### Next tests

@@ -25,7 +25,7 @@ Neither board has a LoRa chip.
 | Board | Espressif ESP32-S3-DevKitM-1 v1.0 | Classic ESP32 development board, make not recorded |
 | Chip | ESP32-S3 rev v0.1, 8 MB flash | ESP32-D0WDQ6 rev v1.0, 4 MB flash |
 | MAC | `84:f7:03:c0:88:04` | `3c:61:05:11:c4:30` |
-| LED | RGB on GPIO 48, red while sending | Blue on GPIO 2, on while LoRa is heard |
+| LED | RGB on GPIO 48, lit while sending (see the colour note) | Blue on GPIO 2, on while LoRa is heard |
 | Connection | One cable, the port labelled USB | One cable, CP2102 USB chip |
 
 No wiring joins the boards apart from USB power.
@@ -60,7 +60,7 @@ All six were compared with the flash of the two boards and matched.
 |---|---|
 | Classic listening by itself, S3 sending by itself, final setup | **20 LED flashes in 19.9 s**, 550 of 4973 captures with LoRa, 0 errors |
 | Same, earlier run with both S3 cables connected | 10 flashes in 10.8 s, 0 errors |
-| LEDs, seen by the owner | Red and blue light together |
+| LEDs, seen by the owner | The two LEDs light together |
 | Signal shape at 812.5 kHz, 1 ms slices analysed on a PC | 99 of 100 match the expected frame, typically 99.7% |
 | Same, with the transmit LED added | 25 of 25 match, typically 99.8% |
 | Nothing sending | Best chance match 0.9%; detector 0 of 90 |
@@ -70,6 +70,9 @@ The first two rows and the LED row used the PC only for USB power and to read th
 observation was made on the previous build, when a PC program still triggered the S3 each second. The signal shape
 rows also used earlier builds, with the same transmit code and a different message. Those recordings are in
 [`captures/`](../../captures/).
+
+Colour note: the firmware is meant to show red, but the owner has seen this image's S3 LED pulse **green** (reported
+during Test 2, with the same LED code). An earlier version of this page said red had been seen; it had not been confirmed.
 
 Not yet done: running both boards from a plain power supply with no PC attached at all.
 
@@ -86,7 +89,7 @@ esptool --chip esp32 -p $CLASSICPORT -b 230400 write-flash --flash-mode dio --fl
 ```
 
 1. Power both boards, in any order.
-2. The S3's LED flashes red once a second. The classic's blue LED flashes with it.
+2. The S3's LED flashes once a second. The classic's blue LED flashes with it.
 3. Switch the S3 off. The blue LED should stop.
 4. To read the count, open the classic's port at 921600 baud, send `SYNC`, then `LORALED?`.
 
