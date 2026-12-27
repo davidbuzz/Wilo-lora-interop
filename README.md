@@ -15,7 +15,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 | | |
 |---|---|
 | ESP32-S3 transmit | **Works on the air** at 812.5 and 1625 kHz, checked with a classic ESP32 as receiver |
-| ESP32-S3 receive | Passes simulation, not yet tested on the air |
+| ESP32-S3 receive | **Works on the air**: reads packets from a real ExpressLRS transmitter (LR1121 chip) |
 | SX1280 compatibility | Matches on paper and in simulation, **untested against a real chip** |
 | Speed check on a real ESP32-S3 | Passed at both SX1280 bandwidths; 1625 kHz receive has only 10% to spare |
 | Real LoRa chip to test against | RadioMaster XR4 (LR1121) available, needs a test firmware |
@@ -25,6 +25,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 ## Tests
 
 - [Test 1](docs/test-1/README.md), 2026-12-28, **pass**: the ESP32-S3 transmits LoRa and a classic ESP32 receives (detects) it.
+- [Test 2](docs/test-2/README.md), 2026-12-28, **pass**: the ESP32-S3 reads ExpressLRS packets from a RadioMaster TX16S MK3, and the classic ESP32 detects them.
 
 ## Running on power alone
 
@@ -131,7 +132,8 @@ The prebuilt images in `esp32s3-lora24/firmware/` include it and the power-on be
 1. Speed check on one board. Done.
 2. `CHAT` on two boards 1 to 3 m apart, messages both ways.
 3. The XR4 at 812.5 kHz, both ways. This needs only the one ESP32-S3 we have.
-4. A real SX1280 at 812.5 kHz, then 1625 kHz. If the ESP32 pair works and the SX1280 does not, try `/iq 1` first.
+4. A real SX1280 at 812.5 kHz, then 1625 kHz. Try `/iq 1` first for both: Test 2 suggests our
+   standard and inverted I/Q names are the wrong way round for these chips.
 
 A working ESP32 pair does not prove SX1280 compatibility: both ends could share the same mistake.
 
@@ -159,7 +161,7 @@ Board: ESP32-D0WDQ6, 4 MB, MAC `3c:61:05:11:c4:30`, blue LED on GPIO 2. **[here]
   chip and lights the blue LED, with no PC. Built images are in its `firmware/` folder. Apply `esp-sdr.patch` and copy the two headers to `main/targets/esp32/`.
   On saved recordings it detected 96% or more of slices with the S3 sending and none without. Flashed to the board.
 - Flash and open ports by `/dev/serial/by-id/` name. The `ttyUSB` numbers of the two boards have swapped once already.
-- `tools/listen.py` records and analyses, `tools/stitch.py` tries to rebuild a message,.
+- `tools/listen.py` records and analyses, `tools/stitch.py` tries to rebuild a message.
 
 The LED means "LoRa heard on this channel", from any sender. It does not mean a message was read.
 
@@ -197,7 +199,10 @@ ExpressLRS uses the same 2.4 GHz LoRa settings for SX1280 and LR1121 radios, whi
 other. No Semtech statement confirming it was found. Passing against the XR4 is strong evidence for SX1280
 compatibility, not proof.
 
-### Stock ExpressLRS will not talk to our firmware **[source]**
+### Stock ExpressLRS and our firmware **[source]**
+
+The S3 now receives the 150 Hz mode with `tools/elrs_rx.py`; see [Test 2](docs/test-2/README.md). **[here]** Our normal
+messages and stock ExpressLRS still cannot talk to each other, for these reasons.
 
 ExpressLRS uses LoRa for its slower modes, and its own packet format on top. Its fastest modes use FSK instead.
 
@@ -215,8 +220,8 @@ So there are two separate projects:
 
 1. **XR4 as a plain LoRa radio.** Put a small test firmware on it using RadioLib's LR1121 driver. Do this first.
 2. **ESP32-S3 that speaks ExpressLRS.** The 150 Hz and 100 Hz modes are SF7 at 812.5 kHz, so the signal type already
-   matches. It still needs the long interleaver, headerless packets, fast hopping, tight timing and the ExpressLRS
-   protocol. Whether the ESP32-S3 radio can retune fast enough is unknown. For experiments only, not for flying.
+   matches, and receiving on a fixed channel works. It still needs fast hopping, tight timing, transmit and the
+   ExpressLRS protocol. Whether the ESP32-S3 radio can retune fast enough is unknown. For experiments only, not for flying.
 
 ### XR4 pins, from the ExpressLRS targets repository **[source]**
 
