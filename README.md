@@ -16,7 +16,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 |---|---|
 | ESP32-S3 firmware | Exists, passes simulation, **never been on the air** |
 | SX1280 compatibility | Matches on paper and in simulation, **untested against a real chip** |
-| Speed check on a real ESP32-S3 | Not yet recorded |
+| Speed check on a real ESP32-S3 | Passed at both SX1280 bandwidths; 1625 kHz receive has only 10% to spare |
 | Chat between two boards | Needs a second board |
 | Non-ESP32 version | Research only. MediaTek MT7922 is the best candidate |
 
@@ -66,17 +66,28 @@ python tools/bench.py /dev/ttyACM0      # does not transmit
 
 `cycles` must be below `budget` for both `LORATXBENCH` and `LORABENCH`.
 
+Results on board `84:f7:03:c0:88:04`, 2026-12-28 **[here]**:
+
+| Bandwidth | Transmit (budget 45888) | Receive (budget 19200000) |
+|---|---|---|
+| 812.5 kHz | 39620 to 40656, up to 88.6% | 11957231, 62.3% |
+| 1625 kHz | 40806, 88.9% | 17209064, 89.6% |
+
+The built-in decoder check (`LORAKAT`) also passed. The receive test feeds in silence with interrupts off, so a real
+signal and serial traffic may cost more. Watch `adc_overruns` and `bb_overruns` in `/status` at 1625 kHz.
+
 ### Board notes
 
 - **Two serial ports can be one board.** `/dev/ttyACM0` (native USB) and `/dev/ttyUSB0` (CP2102N) both reported MAC
   `84:f7:03:c0:88:04`. Compare MACs before counting boards. **[here]**
 - That board is an ESP32-S3 rev v0.1 with 8 MB embedded flash. **[here]**
-- Reading the whole flash over native USB failed at 8.4% ("Packet content transfer stopped"), one attempt. **[here]**
+- Reading the whole flash over native USB failed at 8.4% ("Packet content transfer stopped"), one attempt.
+  The CP2102N port at 921600 baud worked: 129 s, verified against the chip. **[here]**
 - Use native USB for the terminal. The firmware's README says the UART route needs 2000000 baud and is untested. **[source]**
 
 ### Next tests
 
-1. Speed check on one board.
+1. Speed check on one board. Done.
 2. `CHAT` on two boards 1 to 3 m apart, messages both ways.
 3. A real SX1280 at 812.5 kHz, then 1625 kHz. If the ESP32 pair works and the SX1280 does not, try `/iq 1` first.
 
