@@ -96,6 +96,25 @@ signal and serial traffic may cost more. Watch `adc_overruns` and `bb_overruns` 
 
 A working ESP32 pair does not prove SX1280 compatibility: both ends could share the same mistake.
 
+## Original ("classic") ESP32
+
+**It can do SDR receive, but it is not a substitute for the ESP32-S3 here.**
+
+| | Classic ESP32 | ESP32-S3 |
+|---|---|---|
+| Raw receive | Yes, 16 to 80 MS/s ([esp-sdr](https://github.com/ESPARGOS/esp-sdr)) **[source]** | Yes |
+| Without gaps | No. One 64 KiB buffer: 1.02 ms at 16 MS/s, then a gap. Best reported coverage about 70% **[source]** | Yes |
+| Raw transmit | The trigger register exists, but [esp32-sdr-rs](https://github.com/offlabelsilicon/esp32-sdr-rs) has not verified it on air and leaves it off **[source]** | Yes, in LORA32 |
+| Vector instructions | No | Yes, and our receiver uses them |
+
+The gaps are the main problem. At SF7 and 812.5 kHz our shortest frame (2 bytes) lasts about 5.4 ms and a 20-byte frame
+about 9.3 ms, so no whole frame fits in one capture **[calc]**. It could detect that LoRa is present, but not read it.
+
+Our prebuilt firmware is for the ESP32-S3 only and will not run on it. Other ways a classic ESP32 is useful:
+
+- Driving a real LoRa chip such as an SX1280 module over SPI. The XR4 is exactly this: an ESP32 plus two LR1121s.
+- A transmit experiment, since sending does not suffer from the capture gaps. Unproven, and a separate project.
+
 ## RadioMaster XR4 and ExpressLRS
 
 The owner has a RadioMaster XR4 Gemini receiver. It has two Semtech **LR1121** chips, which do real LoRa at 2.4 GHz,
