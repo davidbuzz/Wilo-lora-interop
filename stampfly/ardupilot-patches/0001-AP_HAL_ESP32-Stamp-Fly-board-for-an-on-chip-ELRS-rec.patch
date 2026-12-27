@@ -1,0 +1,273 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David Buzz <davidbuzz@gmail.com>
+Date: Mon, 28 Dec 2026 02:12:10 +1000
+Subject: [PATCH 1/2] AP_HAL_ESP32: Stamp Fly board for an on-chip ELRS
+ receiver
+
+All threads can be kept on one core, leaving the other to the receiver. The new
+board has no Wi-Fi and is cut down: no EKF, missions, logging or scripting. A
+load report prints CPU use per task and free memory every five seconds.
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+---
+ libraries/AP_HAL/board/esp32.h                | 11 ++++
+ libraries/AP_HAL_ESP32/DeviceBus.cpp          |  4 +-
+ libraries/AP_HAL_ESP32/Scheduler.cpp          | 46 +++++++++++++-
+ libraries/AP_HAL_ESP32/Scheduler.h            |  1 +
+ .../esp32s3m5stampfly-elrs/defaults.parm      | 46 ++++++++++++++
+ .../hwdef/esp32s3m5stampfly-elrs/hwdef.dat    | 63 +++++++++++++++++++
+ 6 files changed, 167 insertions(+), 4 deletions(-)
+ create mode 100644 libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
+ create mode 100644 libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat
+
+diff --git a/libraries/AP_HAL/board/esp32.h b/libraries/AP_HAL/board/esp32.h
+index 370a1b0944..0badfd6563 100644
+--- a/libraries/AP_HAL/board/esp32.h
++++ b/libraries/AP_HAL/board/esp32.h
+@@ -20,6 +20,17 @@
+ 
+ 
+ #define HAL_BOARD_NAME "ESP32"
++
++// which core the less urgent threads run on, and those with no fixed core
++#ifndef HAL_ESP32_SLOWCPU
++#define HAL_ESP32_SLOWCPU 1
++#endif
++#ifndef HAL_ESP32_ANYCPU
++#define HAL_ESP32_ANYCPU tskNO_AFFINITY
++#endif
++#ifndef HAL_ESP32_LOAD_REPORT_ENABLED
++#define HAL_ESP32_LOAD_REPORT_ENABLED 0
++#endif
+ #define HAL_CPU_CLASS HAL_CPU_CLASS_150
+ #define HAL_WITH_DRONECAN 0
+ #define HAL_WITH_UAVCAN 0
+diff --git a/libraries/AP_HAL_ESP32/DeviceBus.cpp b/libraries/AP_HAL_ESP32/DeviceBus.cpp
+index aec9ac2c85..5d040b5b11 100644
+--- a/libraries/AP_HAL_ESP32/DeviceBus.cpp
++++ b/libraries/AP_HAL_ESP32/DeviceBus.cpp
+@@ -121,8 +121,8 @@ AP_HAL::Device::PeriodicHandle DeviceBus::register_periodic_callback(uint32_t pe
+ #ifdef BUSDEBUG
+         printf("%s:%d Thread Start\n", __PRETTY_FUNCTION__, __LINE__);
+ #endif
+-        xTaskCreate(DeviceBus::bus_thread, name, Scheduler::DEVICE_SS,
+-                    this, thread_priority, &bus_thread_handle);
++        xTaskCreatePinnedToCore(DeviceBus::bus_thread, name, Scheduler::DEVICE_SS,
++                                this, thread_priority, &bus_thread_handle, HAL_ESP32_ANYCPU);
+     }
+     DeviceBus::callback_info *callback = NEW_NOTHROW DeviceBus::callback_info;
+     if (callback == nullptr) {
+diff --git a/libraries/AP_HAL_ESP32/Scheduler.cpp b/libraries/AP_HAL_ESP32/Scheduler.cpp
+index a17e2f59b3..d19e6ca62d 100644
+--- a/libraries/AP_HAL_ESP32/Scheduler.cpp
++++ b/libraries/AP_HAL_ESP32/Scheduler.cpp
+@@ -78,7 +78,8 @@ void Scheduler::init()
+     // keep main tasks that need speed on CPU 0
+     // pin potentially slow stuff to CPU 1, as we have disabled the WDT on that core.
+     #define FASTCPU 0
+-    #define SLOWCPU 1
++    // unless something else owns that core.
++    #define SLOWCPU HAL_ESP32_SLOWCPU
+ 
+     // pin main thread to Core 0, and we'll also pin other heavy-tasks to core 1, like wifi-related.
+     if (xTaskCreatePinnedToCore(_main_thread, "APM_MAIN", Scheduler::MAIN_SS, this, Scheduler::MAIN_PRIO, &_main_task_handle,FASTCPU) != pdPASS) {
+@@ -126,6 +127,10 @@ void Scheduler::init()
+     	hal.console->printf("OK created task _storage_thread on SLOWCPU\n");
+     }
+ 
++#if HAL_ESP32_LOAD_REPORT_ENABLED
++    xTaskCreatePinnedToCore(_load_report, "APM_LOAD", 4096, this, 1, nullptr, 1);
++#endif
++
+     //   xTaskCreatePinnedToCore(_print_profile, "APM_PROFILE", IO_SS, this, IO_PRIO, nullptr,SLOWCPU);
+ }
+ 
+@@ -193,7 +198,7 @@ bool Scheduler::thread_create(AP_HAL::MemberProc proc, const char *name, uint32_
+     uint32_t actual_stack_size = requested_stack_size+EXTRA_THREAD_SPACE;
+ 
+     tskTaskControlBlock* xhandle;
+-    BaseType_t xReturned = xTaskCreate(thread_create_trampoline, name, actual_stack_size, tproc, thread_priority, &xhandle);
++    BaseType_t xReturned = xTaskCreatePinnedToCore(thread_create_trampoline, name, actual_stack_size, tproc, thread_priority, &xhandle, HAL_ESP32_ANYCPU);
+     if (xReturned != pdPASS) {
+         free(tproc);
+         return false;
+@@ -467,6 +472,43 @@ void Scheduler::_storage_thread(void* arg)
+     }
+ }
+ 
++#if HAL_ESP32_LOAD_REPORT_ENABLED
++// every 5 seconds: share of its core each task used, and free memory
++void Scheduler::_load_report(void *arg)
++{
++    static TaskStatus_t now[32];
++    static struct { TaskHandle_t handle; uint32_t time; } last[32];
++    uint32_t last_total = 0;
++    while (true) {
++        vTaskDelay(pdMS_TO_TICKS(5000));
++        uint32_t total = 0;
++        const UBaseType_t n = uxTaskGetSystemState(now, ARRAY_SIZE(now), &total);
++        const uint32_t span = total - last_total;
++        last_total = total;
++        printf("LOAD t=%lu loop_hz=%.1f of %u heap_free=%u largest=%u least_ever=%u\n",
++               (unsigned long)AP_HAL::millis(), AP::scheduler().get_filtered_loop_rate_hz(), unsigned(AP::scheduler().get_loop_rate_hz()),
++               unsigned(heap_caps_get_free_size(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL)),
++               unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL)),
++               unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL)));
++        for (UBaseType_t i=0; i<n; i++) {
++            uint32_t before = 0;
++            for (const auto &l : last) {
++                if (l.handle == now[i].xHandle) {
++                    before = l.time;
++                }
++            }
++            const float share = span ? 100.0f * (now[i].ulRunTimeCounter - before) / span : 0;
++            printf("LOAD   %-16s core %d prio %2u  %5.1f%%  stack_left %u\n", now[i].pcTaskName, now[i].xCoreID > 1 ? -1 : int(now[i].xCoreID),
++                   unsigned(now[i].uxCurrentPriority), share, unsigned(now[i].usStackHighWaterMark));
++        }
++        for (UBaseType_t i=0; i<ARRAY_SIZE(last); i++) {
++            last[i].handle = i < n ? now[i].xHandle : nullptr;
++            last[i].time = i < n ? now[i].ulRunTimeCounter : 0;
++        }
++    }
++}
++#endif
++
+ void Scheduler::_print_profile(void* arg)
+ {
+     Scheduler *sched = (Scheduler *)arg;
+diff --git a/libraries/AP_HAL_ESP32/Scheduler.h b/libraries/AP_HAL_ESP32/Scheduler.h
+index 4946735f6c..43518b2c8d 100644
+--- a/libraries/AP_HAL_ESP32/Scheduler.h
++++ b/libraries/AP_HAL_ESP32/Scheduler.h
+@@ -128,6 +128,7 @@ private:
+     static void set_position(void* arg);
+ 
+     static void _print_profile(void* arg);
++    static void _load_report(void *arg);
+ 
+     static void test_esc(void* arg);
+ 
+diff --git a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
+new file mode 100644
+index 0000000000..62e20d541a
+--- /dev/null
++++ b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
+@@ -0,0 +1,46 @@
++# drone specific settings
++FRAME_CLASS 1
++MOT_PWM_TYPE 3 # brushed motor PWM
++RC_SPEED 32000 # as fast as ardupilot supports (more would be nice)
++LOG_BACKEND_TYPE 2 # mavlink logging
++ARMING_SKIPCHK 1024 # disable logging check (in the event log rx is not up)
++LOG_DISARMED 1
++SCHED_LOOP_RATE 150 # flash won't go faster :(
++
++# mavlink RC control
++FS_THR_ENABLE 0 # not wanted for mavlink control
++RC1_MIN 1101 # avoid calibration needed warning
++RC_OPTIONS 96 # ignore rpy stick positions during arming, nice for crap controllers
++
++# tuning parameters from mission planner's wizard
++ATC_ACC_P_MAX 2002
++ATC_ACC_R_MAX 2002
++ATC_ACC_Y_MAX 338
++ATC_RAT_PIT_FLTD 67
++ATC_RAT_PIT_FLTT 67
++ATC_RAT_RLL_FLTD 67
++ATC_RAT_RLL_FLTT 67
++ATC_RAT_YAW_FLTD 0
++ATC_RAT_YAW_FLTE 2
++ATC_RAT_YAW_FLTT 67
++INS_GYRO_FILTER 134
++MOT_THST_EXPO 0.45
++
++# battery monitoring settings
++BATT_ARM_MAH    0
++BATT_ARM_VOLT   0
++BATT_CAPACITY   300
++BATT_CHANNEL    2
++BATT_CRT_MAH    0
++BATT_CRT_VOLT   0
++BATT_FS_CRT_ACT 0
++BATT_FS_LOW_ACT 0
++BATT_FS_VOLTSRC 0
++BATT_I2C_ADDR   64
++BATT_I2C_BUS    0
++BATT_LOW_MAH    0
++BATT_LOW_TIMER  10
++BATT_LOW_VOLT   3.4
++BATT_MONITOR    30
++BATT_OPTIONS    0
++BATT_SERIAL_NUM -1
+diff --git a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat
+new file mode 100644
+index 0000000000..2f73dae0dd
+--- /dev/null
++++ b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat
+@@ -0,0 +1,63 @@
++# Stamp Fly flown from an ExpressLRS radio that this chip receives itself. The
++# receiver owns the 2.4 GHz radio and one CPU core, so ArduPilot gets no Wi-Fi
++# and has to be small.
++include ../esp32s3m5stampfly/hwdef.dat
++
++undef HAL_ESP32_WIFI
++undef AP_RCPROTOCOL_ENABLED
++define AP_RCPROTOCOL_ENABLED 1
++define AP_RCPROTOCOL_BACKEND_DEFAULT_ENABLED 0
++define AP_RCPROTOCOL_CRSF_ENABLED 1
++define HAL_CRSF_TELEM_ENABLED 0
++
++# attitude from DCM: enough for Stabilize and Acro
++define HAL_NAVEKF3_AVAILABLE 0
++define HAL_NAVEKF2_AVAILABLE 0
++define HAL_AHRS_EKF_TYPE_DEFAULT 0
++
++undef HAL_LOGGING_MAVLINK_ENABLED
++define HAL_LOGGING_MAVLINK_ENABLED 0
++undef HAL_LOGGING_BACKENDS_DEFAULT
++define HAL_LOGGING_BACKENDS_DEFAULT 0
++
++define MODE_AUTO_ENABLED 0
++define MODE_BRAKE_ENABLED 0
++define MODE_CIRCLE_ENABLED 0
++define MODE_DRIFT_ENABLED 0
++define MODE_FLIP_ENABLED 0
++define MODE_FLOWHOLD_ENABLED 0
++define MODE_GUIDED_ENABLED 0
++define MODE_GUIDED_NOGPS_ENABLED 0
++define MODE_POSHOLD_ENABLED 0
++define MODE_SMARTRTL_ENABLED 0
++define MODE_SPORT_ENABLED 0
++define MODE_SYSTEMID_ENABLED 0
++define MODE_THROW_ENABLED 0
++define MODE_TURTLE_ENABLED 0
++define MODE_ZIGZAG_ENABLED 0
++define AC_CUSTOMCONTROL_MULTI_ENABLED 0
++define OSD_ENABLED 0
++define HAL_PROXIMITY_ENABLED 0
++define AP_BEACON_ENABLED 0
++define HAL_VISUALODOM_ENABLED 0
++define AP_MOTORS_FRAME_DEFAULT_ENABLED 0
++define AP_MOTORS_FRAME_QUAD_ENABLED 1
++define HAL_PLUSCODE_ENABLE 0
++define AP_SMARTAUDIO_ENABLED 0
++define HAL_MSP_ENABLED 0
++define HAL_SPEKTRUM_TELEM_ENABLED 0
++define AP_FRSKY_TELEM_ENABLED 0
++define AP_LTM_TELEM_ENABLED 0
++define HAL_HOTT_TELEM_ENABLED 0
++define HAL_NMEA_OUTPUT_ENABLED 0
++define AP_WINCH_ENABLED 0
++define AP_SPRAYER_ENABLED 0
++define AP_PARACHUTE_ENABLED 0
++define AP_MISSION_ENABLED 0
++define AP_SCRIPTING_ENABLED 0
++define AP_EXTERNAL_CONTROL_ENABLED 0
++
++# core 1 belongs to the ELRS receiver
++define HAL_ESP32_SLOWCPU 0
++define HAL_ESP32_ANYCPU 0
++define HAL_ESP32_LOAD_REPORT_ENABLED 1
+-- 
+2.43.0
+

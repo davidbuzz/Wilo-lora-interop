@@ -1,0 +1,13 @@
+#!/bin/bash
+# Build ArduPilot for the Stamp Fly.  build.sh [board]   (log: ardupilot/build/build.log)
+set -eo pipefail
+BOARD=${1:-esp32s3m5stampfly-elrs}
+cd "$(dirname "$0")/../ardupilot"
+export IDF_TOOLS_PATH=${IDF_TOOLS_PATH:-$HOME/esp/espressif-tools-5.3} IDF_PATH=$PWD/modules/esp_idf
+. modules/esp_idf/export.sh >/dev/null 2>&1
+python -m pip install -q empy==3.3.4 pexpect future lxml intelhex 2>&1 | tail -2
+mkdir -p build; LOG=$PWD/build/build.log
+./waf configure --board="$BOARD" > "$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+./waf copter >> "$LOG" 2>&1 || { grep -E "error:|undefined reference|overflow" "$LOG" | sort -u | head -30; tail -5 "$LOG"; exit 1; }
+E=$(find "build/$BOARD" -maxdepth 4 -name ardupilot.elf | head -1)
+xtensa-esp32s3-elf-size -A "$E" | grep -E "^\.(dram|iram0.text |iram0.vec|flash.text|flash.rodata )"

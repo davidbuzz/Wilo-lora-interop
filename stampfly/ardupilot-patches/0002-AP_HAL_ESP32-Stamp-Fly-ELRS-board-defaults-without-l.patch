@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David Buzz <davidbuzz@gmail.com>
+Date: Mon, 28 Dec 2026 02:14:04 +1000
+Subject: [PATCH 2/2] AP_HAL_ESP32: Stamp Fly ELRS board: defaults without
+ logging, RC failsafe on
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+---
+ .../hwdef/esp32s3m5stampfly-elrs/defaults.parm    | 15 ++++++++-------
+ 1 file changed, 8 insertions(+), 7 deletions(-)
+
+diff --git a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
+index 62e20d541a..8c41731742 100644
+--- a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
++++ b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
+@@ -2,15 +2,13 @@
+ FRAME_CLASS 1
+ MOT_PWM_TYPE 3 # brushed motor PWM
+ RC_SPEED 32000 # as fast as ardupilot supports (more would be nice)
+-LOG_BACKEND_TYPE 2 # mavlink logging
+-ARMING_SKIPCHK 1024 # disable logging check (in the event log rx is not up)
+-LOG_DISARMED 1
++LOG_BACKEND_TYPE 0 # logging is not built in
++ARMING_SKIPCHK 0
++LOG_DISARMED 0
+ SCHED_LOOP_RATE 150 # flash won't go faster :(
+ 
+-# mavlink RC control
+-FS_THR_ENABLE 0 # not wanted for mavlink control
+-RC1_MIN 1101 # avoid calibration needed warning
+-RC_OPTIONS 96 # ignore rpy stick positions during arming, nice for crap controllers
++# RC from the on-chip ELRS receiver
++FS_THR_ENABLE 3 # land: the receiver goes silent when it loses the radio
+ 
+ # tuning parameters from mission planner's wizard
+ ATC_ACC_P_MAX 2002
+@@ -44,3 +42,6 @@ BATT_LOW_VOLT   3.4
+ BATT_MONITOR    30
+ BATT_OPTIONS    0
+ BATT_SERIAL_NUM -1
++
++# attitude from DCM, no EKF in this build
++AHRS_EKF_TYPE 0
+-- 
+2.43.0
+
