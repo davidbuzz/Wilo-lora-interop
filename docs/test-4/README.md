@@ -33,18 +33,26 @@ Log: `bench-recovery.log`. Host test: `tests/elrs_out_test.c`.
 
 Commands: `tools/elrs_fly.py bind | show | out crsf|sbus | pin | forget`.
 
-## Step 2: the whole receiver on one core (next)
+## Step 2: the whole receiver on one core (done on the bench)
 
-Today it uses both cores. Share of one 240 MHz core:
+Before, it used both cores: 54% of one for mixing and decimating, 62% of the
+other for resampling (about 40%) and FFTs (20%). Together 116%.
 
-| Part | Now |
+Now one vector routine (`lora_chip.S`) makes each LoRa chip directly from 20 ADC
+samples, and everything runs on core 1. Other work there is not possible: its
+interrupts stay off.
+
+| Check | Result |
 |---|---|
-| Mix and decimate 16 to 4 MS/s | 54% (measured) |
-| Resample to 812.5 kS/s | about 40% |
-| FFTs | 20% (this and the line above: 62%, measured) |
-| Total | 116% |
+| Load on core 1 | 61.5% while searching for the radio |
+| Vector routine against the same thing in C | identical, 1000 of 1000 |
+| Simulated packets, +20, 0 and -4 dB | 360 of 360 (old receiver 359) |
+| Simulated packets, -6 dB | 100 of 120 (old receiver 104) |
+| Following a made-up radio | 305 hops, no samples lost, retune at most 61 us |
 
-It also holds 192 KB of RAM for samples.
+Not yet tried with the real radio. It still holds 192 KB of RAM for samples.
+`ELRSCORES 2` gives the old way back, `ELRSLOAD` shows the load. Log:
+`bench-one-core.log`.
 
 ## Step 3: join it to ArduPilot (after step 2)
 

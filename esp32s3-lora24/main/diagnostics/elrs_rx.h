@@ -19,6 +19,8 @@
  *   ELRSTUNE <test 0..3> <count>     0 to 2: time that many retunes by that method
  *                                    while receiving; 3: follow a made-up transmitter
  *   ELRSLOCK                         does the oscillator settle on all 80 channels?
+ *   ELRSCORES <1|2>                  with ELRSHOP: the receiver on one core, or on both
+ *   ELRSLOAD                         how busy the receiver's core is
  *   ELRSSET <method 0..2> <guard us> how to retune, and how long after a packet */
 #define ELRS_TUNING_HZ (-100000) /* ELRS channels end in .4 MHz, ours in .5 */
 #define ELRS_TRY_US 5000000
@@ -49,6 +51,17 @@ IRAM_ATTR static void elrs_block(const modem_iq_t *in,unsigned n){
     lora_rx_block(in,n);
     if(!(++turn&7u)){
         /* 32-bit sample counts wrap after 18 minutes; compare modulo that. */
+        int32_t lag=(int32_t)((uint32_t)(esp_timer_get_time()-elrs_epoch)*4u-s);
+        if(lag<elrs_lag)elrs_lag=lag;
+    }
+}
+static unsigned elrs_cores=1;
+/* The same with the whole receiver on its own core. */
+IRAM_ATTR static void elrs_raw(const uint32_t *words,unsigned first,unsigned count){
+    static unsigned turn,odd;
+    odd+=count;elrs_samples+=odd/4;odd&=3;uint32_t s=elrs_samples;
+    lora_rx_raw(words,first,count);
+    if(!(++turn&1u)){
         int32_t lag=(int32_t)((uint32_t)(esp_timer_get_time()-elrs_epoch)*4u-s);
         if(lag<elrs_lag)elrs_lag=lag;
     }
@@ -144,6 +157,7 @@ static bool elrs_listen(void){
         if(elrs.fly)elrs_link_bind(&elrs_link,elrs_saved_uid());
     }
     modem_ring_decoder_sink(hop?elrs_block:lora_rx_block);modem_ring_decoder_reset(hop?elrs_gap:lora_rx_discontinuity);
+    modem_ring_raw_sink(hop && elrs_cores==1?elrs_raw:NULL);
     elrs.change_at=esp_timer_get_time()+ELRS_TRY_US;
     if(!modem_ring_start(modem_node,1,true)){elrs.bytes=0;return false;}
     modem_health_active=true;modem_health.sessions++;
@@ -238,6 +252,15 @@ static void elrs_lock_test(void){
         snprintf(h,sizeof(h),"ELRSLOCK cap_error=%d retunes=400 out_of_range_20us=%u out_of_range_100us=%u most_us=%u caps=%u..%u readings=%u,%u,%u,%u\n",error,bad[0],bad[1],most,low,high,seen[0],seen[1],seen[2],seen[3]);reply(h);
     }
     rx_ready=false;prepare_rx();reply("OK\n");
+}
+static void elrs_load_report(void){
+    modem_ring_stats_t r=modem_ring_stats();lora_rx_stats_t s=lora_rx_stats();char h[240];
+    /* 15 cycles of 240 MHz pass per ADC sample. */
+    unsigned share=s.input?(unsigned)(r.work*1000/(15ull*4*s.input)):0;
+    unsigned cycles=0,worst=0;const bool idle=!modem_ring_running();
+    if(idle){for(unsigned k=0;k<1100;k++)IQ_BUFFER[k]=esp_random();worst=lora_rx_raw_check(IQ_BUFFER,&cycles);}
+    snprintf(h,sizeof(h),"ELRSLOAD cores=%u busy=%u.%u%% ffts=%" PRIu32 " fft_cycles=%" PRIu32 " longest_slice=%" PRIu32 " overruns=%" PRIu32 " idle_check=%u chip_cycles=%u.%03u worst_difference=%u\n",
+        elrs_cores,share/10,share%10,s.ffts,s.ffts?s.fft_cycles/s.ffts:0,r.slice_max,r.overruns,idle,cycles/1000,cycles%1000,worst);reply(h);
 }
 static void elrs_tune_test(unsigned method,unsigned count){
     if(method==3){elrs_follow_test(count);return;}

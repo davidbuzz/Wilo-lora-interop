@@ -1,0 +1,37 @@
+> SYNC 1
+SYNC 1
+> ELRSSHOW 0
+OK
+> ELRSLOAD
+ELRSLOAD cores=1 busy=61.5% ffts=41633 fft_cycles=7732 longest_slice=11622 overruns=0 idle_check=0 chip_cycles=0.000 worst_difference=0
+> MODEMOFF
+OK
+> ELRSLOAD
+ELRSLOAD cores=1 busy=61.5% ffts=45476 fft_cycles=7733 longest_slice=11622 overruns=0 idle_check=1 chip_cycles=86.441 worst_difference=0
+> ELRSCORES 1
+OK
+> ELRSHOP 1 8
+OK
+> ELRSLOAD
+ELRSLOAD cores=1 busy=61.5% ffts=63513 fft_cycles=7733 longest_slice=11456 overruns=0 idle_check=0 chip_cycles=0.000 worst_difference=0
+> LORASTATS
+LORASTATS input=42439590 samples=8621440 ffts=67355 syncs=0 headers=0 packets=0 header_fail=0 crc_fail=0 discontinuities=0 fft_max=8010 block_max=11180 quality=39 timing=0 cfo_hz=0 event_drops=0 adc_overruns=0 bb_overruns=0 status=0 bb_depth=0
+> MODEMOFF
+OK
+> ELRSTUNE 3 300
+ELRSTUNE follow method=2 hops=305 most_us=61 late_us=0 adc_overruns=0 bb_overruns=0 status=0 depth=0 stopped=1
+> ELRSCORES 2
+OK
+> ELRSHOP 1 8
+OK
+> ELRSLOAD
+ELRSLOAD cores=2 busy=71.3% ffts=63547 fft_cycles=7888 longest_slice=6252 overruns=0 idle_check=0 chip_cycles=0.000 worst_difference=0
+> LORASTATS
+LORASTATS input=42457378 samples=8624154 ffts=67376 syncs=0 headers=0 packets=0 header_fail=0 crc_fail=0 discontinuities=0 fft_max=39248 block_max=43230 quality=43 timing=0 cfo_hz=0 event_drops=0 adc_overruns=0 bb_overruns=0 status=0 bb_depth=101
+> MODEMOFF
+OK
+> ELRSTUNE 3 300
+ELRSTUNE follow method=2 hops=305 most_us=60 late_us=0 adc_overruns=0 bb_overruns=0 status=0 depth=40 stopped=1
+> ELRSCORES 1
+OK
+

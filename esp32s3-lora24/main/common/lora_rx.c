@@ -240,11 +240,105 @@ static void configure(void){
     rx.invert=lora_phy.invert;rx.sync1=(lora_phy.sync>>4)*8u;rx.sync2=(lora_phy.sync&15u)*8u;
     rx.next_fft=N;
 }
-void lora_rx_start(lora_packet_fn emit){init();lora7_init();memset(&rx,0,sizeof(rx));rx.emit=emit;fixed_symbols=0;fixed_offset=0;configure();}
+/* Straight from the ADC at 16 MS/s, for 812.5 kHz only. A chip is 256/13
+ * samples. Each output chip is the mean of the 20 samples from the nearest start,
+ * mixed down by 2.5 MHz, which repeats every 32 samples. That one step replaces
+ * the native mixer, its decimation by four, and the resampler below. */
+#define RAW_TAPS 20u
+#define RAW_READ 24u                    /* samples lora_chip may touch */
+/* [phase][I, Q word half][four samples][real, imaginary result][halfwords] */
+static int16_t raw_taps[32][2][RAW_TAPS/4][2][8] __attribute__((aligned(16)));
+static const int16_t raw_ones[8] __attribute__((aligned(16)))={1,1,1,1,1,1,1,1};
+static struct {int32_t at;unsigned phase,held;uint32_t carry[2*RAW_READ];} raw; /* at: next chip, in 1/13 sample */
+static void raw_start(void){
+    for(unsigned phase=0;phase<32;phase++)for(unsigned k=0;k<RAW_TAPS;k++){
+        /* The radio hands over conjugated samples: (I-jQ) exp(-jp). */
+        uint32_t p=(phase+k)*(5u<<27);int32_t c=lora_cos(p),s=lora_sin(p),flip=rx.invert?-1:1;
+        const int16_t value[2][2]={{c,-s*flip},{-s,-c*flip}};
+        for(unsigned half=0;half<2;half++)for(unsigned part=0;part<2;part++){
+            int16_t *to=raw_taps[phase][half][k/4][part]+2*(k&3);
+            to[half]=value[half][part];to[!half]=0;
+        }
+    }
+    memset(&raw,0,sizeof(raw));
+}
+static uint32_t lora_chip_c(const uint32_t *words,const int16_t *taps,const int16_t *ones){
+    (void)ones;int64_t re=0,im[8]={0};int32_t sum=0;
+    for(unsigned half=0;half<2;half++)for(unsigned k=0;k<RAW_TAPS;k++){
+        uint32_t w=words[k]<<(half?12:6);
+        const int16_t *t=taps+(half*(RAW_TAPS/4)+k/4)*16+2*(k&3);
+        for(unsigned j=0;j<2;j++){
+            int32_t v=(int16_t)(w>>16*j);re+=v*t[j];im[2*(k&3)+j]+=v*t[8+j];
+        }
+    }
+    for(unsigned j=0;j<8;j++){int64_t v=im[j]>>18;sum+=v>32767?32767:v<-32768?-32768:v;}
+    return ((uint32_t)(re>>20)&0xffffu)|(uint32_t)(sum>>2)<<16;
+}
+#ifdef LORA_HOST_TEST
+#define lora_chip lora_chip_c
+#else
+extern uint32_t lora_chip(const uint32_t *,const int16_t *,const int16_t *);
+#endif
+/* All chips that start before `stop` and whose samples are there. */
+HOT static void raw_run(const uint32_t *words,unsigned count,unsigned stop){
+    int32_t at=raw.at;uint32_t end=rx.end;const unsigned phase=raw.phase;
+    for(;;){
+        unsigned start=(unsigned)(at+6)/13u;
+        if(start>=stop || start+RAW_READ>count)break;
+        ((uint32_t *)rx.ring)[end&MASK]=lora_chip(words+start,raw_taps[(phase+start)&31][0][0][0],raw_ones);
+        at+=256;
+        /* tick moves the sampling instants by changing rx.need, in 1/32 chip */
+        if(++end==rx.next_fft){rx.end=end;rx.need=0;tick();at+=rx.need*8;}
+    }
+    rx.end=end;raw.at=at;
+}
+HOT static void raw_drop(unsigned count){raw.at-=(int32_t)count*13;raw.phase+=count;}
+/* `count` samples from words[first], in a ring of 16384. */
+HOT void lora_rx_raw(const uint32_t *words,unsigned first,unsigned count){
+    unsigned begin=CYCLES();rx.stats.input+=count/4;
+    while(count){
+        const uint32_t *from=words+first;unsigned n=16384u-first;if(n>count)n=count;
+        first=(first+n)&16383u;count-=n;
+        if(raw.held){
+            unsigned more=n<RAW_READ?n:RAW_READ,held=raw.held;
+            for(unsigned k=0;k<more;k++)raw.carry[held+k]=from[k];
+            raw_run(raw.carry,held+more,held);
+            unsigned start=(unsigned)(raw.at+6)/13u;
+            if(start<held){ /* a very short piece: wait for the next */
+                held+=more;raw.held=held-start;
+                for(unsigned k=start;k<held;k++)raw.carry[k-start]=raw.carry[k];
+                raw_drop(start);continue;
+            }
+            raw_drop(held);raw.held=0;
+        }
+        raw_run(from,n,n);
+        unsigned start=(unsigned)(raw.at+6)/13u;if(start>n)start=n;
+        for(unsigned k=start;k<n;k++)raw.carry[k-start]=from[k];
+        raw.held=n-start;raw_drop(start);
+    }
+    rx.stats.samples+=rx.end-rx.end_counted;rx.end_counted=rx.end;
+    unsigned cost=CYCLES()-begin;if(cost>rx.stats.block_max)rx.stats.block_max=cost;
+    rx.stats.block_cycles+=cost;
+}
+/* Largest difference between the two versions of lora_chip, and cycles for 1000. */
+unsigned lora_rx_raw_check(const uint32_t *words,unsigned *cycles){
+    int worst=0;
+    for(unsigned k=0;k<1000;k++){
+        const int16_t *t=raw_taps[k&31][0][0][0];
+        uint32_t a=lora_chip(words+k,t,raw_ones),b=lora_chip_c(words+k,t,raw_ones);
+        int i=abs((int16_t)a-(int16_t)b),q=abs((int16_t)(a>>16)-(int16_t)(b>>16));
+        if(i>worst)worst=i;
+        if(q>worst)worst=q;
+    }
+    unsigned begin=CYCLES();for(unsigned k=0;k<1000;k++)(void)lora_chip(words+k,raw_taps[k&31][0][0][0],raw_ones);
+    *cycles=CYCLES()-begin;return worst;
+}
+void lora_rx_start(lora_packet_fn emit){init();lora7_init();memset(&rx,0,sizeof(rx));rx.emit=emit;fixed_symbols=0;fixed_offset=0;configure();raw_start();}
 void lora_rx_fixed(unsigned symbols,int32_t offset){fixed_symbols=symbols;fixed_offset=offset;}
 HOT void lora_rx_discontinuity(void){
     lora_packet_fn emit=rx.emit;lora_rx_stats_t stats=rx.stats;
     memset(&rx,0,sizeof(rx));rx.emit=emit;rx.stats=stats;rx.stats.discontinuities++;configure();
+    raw.at=0;raw.held=0;
 }
 HOT void lora_rx_block(const modem_iq_t *input,unsigned count){
     unsigned start=CYCLES();

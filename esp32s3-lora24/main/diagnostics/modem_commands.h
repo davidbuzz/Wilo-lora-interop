@@ -162,7 +162,7 @@ static bool modem_idle(void) {
         if(r.decode_max>modem_health.decode_max)modem_health.decode_max=r.decode_max;
         modem_health_active=false;
     }
-    modem_ring_decoder_sink(NULL);modem_ring_decoder_reset(NULL);
+    modem_ring_decoder_sink(NULL);modem_ring_decoder_reset(NULL);modem_ring_raw_sink(NULL);
     elrs_stopped();rx_ready=false;prepare_rx();return true;
 }
 static bool modem_send_text(const uint8_t *text,unsigned length,unsigned destination) {
@@ -324,6 +324,9 @@ static bool modem_command(char *line) {
     }else if(sscanf(line,"ELRSTUNE %u %u %c",&n,&units,&extra)==2 && n<=3 && units>=1 && units<=1000){
         elrs_tune_test(n,units);
     }else if(!strcmp(line,"ELRSLOCK")){elrs_lock_test();
+    }else if(!strcmp(line,"ELRSLOAD")){elrs_load_report();
+    }else if(sscanf(line,"ELRSCORES %u %c",&n,&extra)==1 && (n==1 || n==2)){
+        if(modem_idle()){elrs_cores=n;reply("OK\n");}
     }else if(!strncmp(line,"ELRS",4) && elrs_fly_command(line)){
     }else if(sscanf(line,"ELRSSET %u %u %c",&n,&units,&extra)==2 && n<=2 && units<=3000){
         elrs_method=n;elrs_guard=units;reply("OK\n");

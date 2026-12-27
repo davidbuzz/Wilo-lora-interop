@@ -21,5 +21,8 @@ void lora_rx_start(lora_packet_fn);
  * of the carrier offset, in Hz, that comes from tuning and not from the crystals. */
 void lora_rx_fixed(unsigned symbols,int32_t offset);
 void lora_rx_block(const modem_iq_t *,unsigned);
+/* The same receiver fed with ADC words (a ring of 16384), 812.5 kHz only. */
+void lora_rx_raw(const uint32_t *words,unsigned first,unsigned count);
+unsigned lora_rx_raw_check(const uint32_t *words,unsigned *cycles);
 void lora_rx_discontinuity(void);
 lora_rx_stats_t lora_rx_stats(void);

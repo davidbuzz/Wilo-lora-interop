@@ -44,6 +44,7 @@ static unsigned stream_epoch;
 static unsigned decode_epoch;
 static modem_block_fn decoder_sink;
 static void (*decoder_reset)(void);
+static void (*raw_sink)(const uint32_t *,unsigned,unsigned);
 static inline uint32_t *bank(unsigned b){return (uint32_t *)(0x3fcb0000u+b*65536u);}
 HOT static void select_bank(uint32_t saved,unsigned b) {
     REG_WRITE(OWNER,(saved&~15u)|(1u<<b));MEMW();
@@ -118,6 +119,7 @@ static void decode_task(void *unused) {
 HOT static void retire(unsigned b) {
     if(!units[b].pending)return;
     stats.overruns++;modem_front_discontinuity();stream_epoch++;units[b].pending=false;
+    if(raw_sink && decoder_reset)decoder_reset();
     for(unsigned k=0;k<fifo_count;k++)if(fifo[k]==b) {
         for(unsigned j=k+1;j<fifo_count;j++){fifo[j-1]=fifo[j];}
         fifo_count--;break;
@@ -125,11 +127,12 @@ HOT static void retire(unsigned b) {
 }
 HOT static void slice(void) {
     if(!fifo_count)return;
-    MEMW();if(bb_head-bb_tail>=BB_SLOTS-8)return; /* bounded backpressure; ADC poll continues */
+    MEMW();if(!raw_sink && bb_head-bb_tail>=BB_SLOTS-8)return; /* bounded backpressure; ADC poll continues */
     unsigned b=fifo[0],left=units[b].count-units[b].used,n=left>512?512:left;
     unsigned start=esp_cpu_get_cycle_count();
-    modem_decoder_native(bank(b),(units[b].first+units[b].used)&MASK,n,sign,invert);
-    unsigned cost=esp_cpu_get_cycle_count()-start;
+    const unsigned first=(units[b].first+units[b].used)&MASK;
+    if(raw_sink)raw_sink(bank(b),first,n);else modem_decoder_native(bank(b),first,n,sign,invert);
+    unsigned cost=esp_cpu_get_cycle_count()-start;stats.work+=cost;
     if(cost>stats.slice_max)stats.slice_max=cost;
     units[b].used+=n;
     if(units[b].used==units[b].count) {
@@ -230,6 +233,10 @@ static bool launch(void) {
 bool modem_ring_decoder_sink(modem_block_fn sink){
     if(busy || requested || bb_head!=bb_tail)return false;
     decoder_sink=sink;MEMW();return true;
+}
+bool modem_ring_raw_sink(void (*sink)(const uint32_t *,unsigned,unsigned)){
+    if(busy || requested || bb_head!=bb_tail)return false;
+    raw_sink=sink;MEMW();return true;
 }
 bool modem_ring_decoder_reset(void (*reset)(void)){
     if(busy || requested || bb_head!=bb_tail)return false;

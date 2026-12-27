@@ -2,6 +2,7 @@
  *   host_modem tx <khz> <cr> <invert> <hexpayload>   -> int16 I/Q at 40 MS/s on stdout
  *   host_modem rx <khz> <invert>                     <- raw ADC words (uint32) at 16 MS/s on stdin
  *   host_modem elrs 812 <invert> <bytes>             <- the same words, ExpressLRS packets
+ *   host_modem elrsraw 812 <invert> <bytes>          <- the same, by the one-core receiver
  * The rx path includes the radio's conjugated I/Q order, as on the board. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,13 +48,20 @@ int main(int argc,char **argv){
         }
         return 0;
     }
-    if(!strcmp(argv[1],"rx") || (!strcmp(argv[1],"elrs") && argc==5)){
+    if(!strcmp(argv[1],"rx") || (!strncmp(argv[1],"elrs",4) && argc==5)){
         static uint32_t words[16384];size_t n;
         lora_phy.invert=atoi(argv[3]);
         modem_dsp_init();modem_decoder_start(1,NULL,NULL);
         if(argc==5){elrs_bytes=atoi(argv[4]);lora_rx_start(emit_elrs);lora_rx_fixed(elrs_symbols(elrs_bytes),lora_phy.invert?100000:-100000);}
         else lora_rx_start(emit);modem_native_sink(collect);
-        while((n=fread(words,4,16384,stdin)))modem_decoder_native(words,0,n,1,true);
+        if(!strcmp(argv[1],"elrsraw")){
+            /* As on the board: pieces of 512 that wrap around the ring, and odd ones. */
+            static uint32_t piece[512];unsigned at=16000,turn=0;
+            while((n=fread(piece,4,++turn%5?512:turn%19+1,stdin))){
+                for(unsigned k=0;k<n;k++)words[(at+k)&16383]=piece[k];
+                lora_rx_raw(words,at,n);at=(at+n)&16383;
+            }
+        }else while((n=fread(words,4,16384,stdin)))modem_decoder_native(words,0,n,1,true);
         lora_rx_stats_t s=lora_rx_stats();
         printf("STATS syncs=%u headers=%u packets=%u header_fail=%u crc_fail=%u\n",s.syncs,s.headers,s.packets,s.header_fail,s.crc_fail);
         return 0;
