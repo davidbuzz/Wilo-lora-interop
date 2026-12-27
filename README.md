@@ -17,6 +17,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 | ESP32-S3 firmware | Exists, passes simulation, **never been on the air** |
 | SX1280 compatibility | Matches on paper and in simulation, **untested against a real chip** |
 | Speed check on a real ESP32-S3 | Passed at both SX1280 bandwidths; 1625 kHz receive has only 10% to spare |
+| Real LoRa chip to test against | RadioMaster XR4 (LR1121) available, needs a test firmware |
 | Chat between two boards | Needs a second board |
 | Non-ESP32 version | Research only. MediaTek MT7922 is the best candidate |
 
@@ -89,9 +90,64 @@ signal and serial traffic may cost more. Watch `adc_overruns` and `bb_overruns` 
 
 1. Speed check on one board. Done.
 2. `CHAT` on two boards 1 to 3 m apart, messages both ways.
-3. A real SX1280 at 812.5 kHz, then 1625 kHz. If the ESP32 pair works and the SX1280 does not, try `/iq 1` first.
+3. The XR4 at 812.5 kHz, both ways. This needs only the one ESP32-S3 we have.
+4. A real SX1280 at 812.5 kHz, then 1625 kHz. If the ESP32 pair works and the SX1280 does not, try `/iq 1` first.
 
 A working ESP32 pair does not prove SX1280 compatibility: both ends could share the same mistake.
+
+## RadioMaster XR4 and ExpressLRS
+
+The owner has a RadioMaster XR4 Gemini receiver. It has two Semtech **LR1121** chips, which do real LoRa at 2.4 GHz,
+driven by an ordinary ESP32. **It can be our real-LoRa-chip test partner**, in place of buying an SX1280 module first.
+
+### Fit with our firmware
+
+| | LR1121 at 2.4 GHz | Our ESP32-S3 firmware |
+|---|---|---|
+| 812.5 kHz | Yes **[source]** | Yes, default |
+| 1625 kHz | No, 812.5 kHz is the widest **[source]** | Needs a real SX1280 to test |
+| SF7, CR 4/5, explicit header, CRC, sync word 0x12 | All settable **[source]** | Default |
+
+ExpressLRS uses the same 2.4 GHz LoRa settings for SX1280 and LR1121 radios, which suggests the two chips work with each
+other. No Semtech statement confirming it was found. Passing against the XR4 is strong evidence for SX1280
+compatibility, not proof.
+
+### Stock ExpressLRS will not talk to our firmware **[source]**
+
+ExpressLRS uses LoRa for its slower modes, and its own packet format on top. Its fastest modes use FSK instead.
+
+| | ExpressLRS 2.4 GHz LoRa | Our firmware |
+|---|---|---|
+| Spreading factor | SF5 (500 Hz, 333 Hz), SF6 (250 Hz), SF7 (150 Hz, 100 Hz), SF8 (50 Hz) | SF7 |
+| Bandwidth | 812.5 kHz | same |
+| Preamble | 12 (14 at 250 Hz) | 12 |
+| Coding | 4/6 or 4/8, **long interleaver** | 4/5, normal interleaver |
+| Header and CRC | none in the LoRa layer | both on |
+| IQ | inverted or not, depending on the binding ID | standard |
+| Frequency | hops over 80 channels, 2400.4 to 2479.4 MHz | fixed |
+
+So there are two separate projects:
+
+1. **XR4 as a plain LoRa radio.** Put a small test firmware on it using RadioLib's LR1121 driver. Do this first.
+2. **ESP32-S3 that speaks ExpressLRS.** The 150 Hz and 100 Hz modes are SF7 at 812.5 kHz, so the signal type already
+   matches. It still needs the long interleaver, headerless packets, fast hopping, tight timing and the ExpressLRS
+   protocol. Whether the ESP32-S3 radio can retune fast enough is unknown. For experiments only, not for flying.
+
+### XR4 pins, from the ExpressLRS targets repository **[source]**
+
+| Signal | Radio 1 | Radio 2 |
+|---|---|---|
+| NSS | 27 | 13 |
+| RST | 26 | 21 |
+| BUSY | 36 | 39 |
+| DIO1 | 37 | 34 |
+
+Shared: MISO 33, MOSI 32, SCK 25. Serial RX 3, TX 1. Serial 1 RX 5, TX 18. RGB LED 22. Button 0.
+The LR1121s use their DC-DC regulator. Antenna switch table (`radio_rfsw_ctrl`): `15, 0, 12, 8, 8, 6, 0, 5`.
+RadioLib must be given the matching switch settings, or the XR4 will be nearly deaf.
+
+A test firmware replaces ExpressLRS on the receiver. Back up its flash first. ExpressLRS target name:
+`Unified_ESP32_LR1121_RX`, version 3.5.0 or later. Fit both antennas before powering it.
 
 ## Other Wi-Fi chips
 
@@ -140,7 +196,7 @@ This computer has an Intel Wi-Fi card (`8086:06f0`) and no MediaTek or Realtek S
 
 ## Suggested order
 
-1. Finish the ESP32 tests above. They need one more ESP32-S3 and an SX1280 module.
+1. ESP32-S3 against the XR4, using hardware already here. Then the second ESP32-S3 and SX1280 tests.
 2. Get an MT7922 M.2 card (also sold as AMD RZ616) for a PC with a suitable slot.
 3. Receive the ESP32 or SX1280 with it using gr-lora_sdr, before transmitting anything.
 4. Transmit from the MT7922 to the SX1280 at 2437 MHz, lowest power.
