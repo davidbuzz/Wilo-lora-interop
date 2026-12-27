@@ -1,0 +1,144 @@
+# 2.4 GHz LoRa on ordinary Wi-Fi hardware
+
+Goal: two-way LoRa at 2.4 GHz in software, using a Wi-Fi chip's raw radio path instead of a LoRa chip.
+It must be compatible with the Semtech SX1280.
+
+Notes as of 2026-12-28. Each claim is marked by how it is known:
+
+- **[here]** seen on this machine
+- **[source]** read in the linked project's own documents, not reproduced here
+- **[reported]** from earlier research notes, not re-checked
+- **[calc]** worked out from the other numbers
+
+## Where things stand
+
+| | |
+|---|---|
+| ESP32-S3 firmware | Exists, passes simulation, **never been on the air** |
+| SX1280 compatibility | Matches on paper and in simulation, **untested against a real chip** |
+| Speed check on a real ESP32-S3 | Not yet recorded |
+| Chat between two boards | Needs a second board |
+| Non-ESP32 version | Research only. MediaTek MT7922 is the best candidate |
+
+## ESP32-S3
+
+### Origin
+
+- [LORA32](https://github.com/lozaning/LORA32) (GPL-3.0-or-later) uses the ESP32-S3 Wi-Fi radio as a raw I/Q radio.
+  Its README reports two boards passing two-way message tests. **[source]**
+- It is SF7 at 1.25 MHz only, which does not suit the SX1280. Its README also lists USB disconnects and an
+  intermittent delivery failure as unresolved, and says it is untested against Semtech chips. **[source]**
+- WiLo is earlier research that sent LoRa one way, transmit only, from regular Wi-Fi hardware.
+  It is a possible fallback for transmit. **[reported]**
+
+### Our firmware (`esp32s3-lora24`)
+
+The source is not in this repository yet. The working copy is `~/Downloads/esp32s3-lora24`.
+
+| | |
+|---|---|
+| Spreading factor | 7 only |
+| Bandwidth | 812.5 kHz (default) or 1625 kHz for the SX1280; 1250 kHz as in LORA32 |
+| Carrier | 2409.5 + 5 x channel MHz, channel 1 to 13. Default is channel 6, 2439.5 MHz |
+| Frame | explicit header, CRC on, coding rate 4/5, preamble 12, sync word 0x12, standard IQ |
+| Payload | 2 to 255 bytes, half duplex |
+| Build | ESP-IDF commit `25fe69f946311abdaf9ad56591f25fedbc20ac98` exactly; it uses private functions |
+
+Simulation results from the firmware's README **[source]**:
+
+- 16 of 16 frames each way against gr-lora_sdr, an independent LoRa implementation, at 10 dB SNR.
+- At 812.5 kHz, 20-byte frames: 60/60 at 0 dB SNR, 59/60 at -5 dB, 34/60 at -7 dB.
+- Estimated load, from instruction counts in QEMU: receive 51% (812.5 kHz) or 74% (1625 kHz), transmit 82%.
+  Real cycles will be higher, so the speed check on a board matters.
+
+### Flashing and the speed check
+
+`merged-flash-at-0x0.bin` is 780368 bytes. Its bootloader header is a valid ESP32-S3 image. **[here]**
+SHA-256: `36bf994bb5c689621a482b0d81061f1ab79da645d518610152ec59a4390d5ae7`
+
+Back up first, because flashing replaces what is on the board:
+
+```sh
+esptool -p /dev/ttyUSB0 -b 921600 read-flash 0 0x800000 backups/original.bin    # 8 MB board
+esptool --chip esp32s3 -p /dev/ttyUSB0 -b 921600 write-flash 0x0 merged-flash-at-0x0.bin
+python tools/bench.py /dev/ttyACM0      # does not transmit
+```
+
+`cycles` must be below `budget` for both `LORATXBENCH` and `LORABENCH`.
+
+### Board notes
+
+- **Two serial ports can be one board.** `/dev/ttyACM0` (native USB) and `/dev/ttyUSB0` (CP2102N) both reported MAC
+  `84:f7:03:c0:88:04`. Compare MACs before counting boards. **[here]**
+- That board is an ESP32-S3 rev v0.1 with 8 MB embedded flash. **[here]**
+- Reading the whole flash over native USB failed at 8.4% ("Packet content transfer stopped"), one attempt. **[here]**
+- Use native USB for the terminal. The firmware's README says the UART route needs 2000000 baud and is untested. **[source]**
+
+### Next tests
+
+1. Speed check on one board.
+2. `CHAT` on two boards 1 to 3 m apart, messages both ways.
+3. A real SX1280 at 812.5 kHz, then 1625 kHz. If the ESP32 pair works and the SX1280 does not, try `/iq 1` first.
+
+A working ESP32 pair does not prove SX1280 compatibility: both ends could share the same mistake.
+
+## Other Wi-Fi chips
+
+Main source: [waybeam-sdr](https://github.com/snokvist/waybeam-sdr), which now holds the former `wifi-sdr` and
+`mt-wifi-sdr` projects.
+
+| Chip | Raw receive | Raw transmit | Use for LoRa |
+|---|---|---|---|
+| MediaTek MT7922, PCIe `14c3:0616` | 40 or 80 MS/s continuous **[source]** | Any I/Q, continuous or packets, 50 kS/s to 5.85 MS/s, or 7.53 with `SDR_TX_FAST=1` **[source]** | **Best target, both ways** |
+| MediaTek MT7921, PCIe `14c3:7961` | 40 or 80 MS/s continuous **[source]** | Up to 3.95 MS/s, or 5.85 with `SDR_TX_FAST=1`. Tried on 5 GHz only **[source]** | Possible, 2.4 GHz transmit unproven |
+| MediaTek MT7921AU, USB | [10 to 80 MS/s](https://shortwaveradio.org/articles/mt7921au-wifi-stick-as-an-sdr-birriasdr-vs-mtk79icap/) **[reported]** | [Cannot play back I/Q](https://github.com/n0p/mt7921-re) **[source]** | Receive-only sniffer |
+| Realtek RTL8812BU, USB `0bda:b812` | 2.5 to 40 MS/s continuous on USB 3, up to 5 on USB 2 **[source]** | No arbitrary I/Q. A rough copy of a signal can be hidden in Wi-Fi packets, about 3.4 ms at most **[source]** | Receive-only sniffer |
+| Broadcom BCM43455, Raspberry Pi | [Pi 5: 833 kS/s continuous](https://github.com/tomdionysus/pi5-wifi-sdr), or 0.8 ms at 20 MS/s **[reported]** | [Pi 3B+: yes](https://github.com/seemoo-lab/mobisys2018_nexmon_software_defined_radio), separate project **[reported]** | Weak: 833 kS/s barely covers 812.5 kHz **[calc]** |
+
+Do not buy the RTL8812AU (`0bda:8812`) or RTL8821AU by mistake: they have no raw capture block. The RTL8812EU board
+tested there has no 2.4 GHz front end. **[source]**
+
+### MT7922 details that matter **[source]**
+
+- It appears in SoapySDR with both a receive and a transmit channel. GNU Radio can use it, so gr-lora_sdr is a
+  sensible first modem to try before porting our own.
+- It has transmitted a modulated signal at 2.4 GHz: 22.9 to 25.0 dB SNR at the lowest power, no bit errors, one short run.
+- **Transmit is allowed only on set channels.** At 2.4 GHz these are 2422, 2437 and 2452 MHz, plus or minus 100 kHz.
+- Transmit is off unless the module is loaded with `SDR_TX=1`. Power in dBm has never been measured.
+- It cannot receive until about 0.3 s after a transmit stream stops. That slows replies.
+- SDR mode takes over the card's Wi-Fi and Bluetooth until it is switched back.
+- The driver checks the chip's die ID and crystal trim, because its tables came from one card. Another card may be refused.
+- The original project was tested on a Framework Laptop 16. The fork supports Ubuntu's 7.0 kernel.
+
+### Frequency plan between an MT7922 and our ESP32 firmware **[calc]**
+
+Every ESP32 channel sits 2.5 MHz from the nearest allowed MT7922 transmit channel, for example 2439.5 against 2437.
+The MT7922 would have to shift the signal by 2.5 MHz in software:
+
+| LoRa bandwidth | Furthest edge from centre | Sample rate needed | Fits |
+|---|---|---|---|
+| 812.5 kHz | 2.91 MHz | over 5.81 MS/s | Use the 7.53 MS/s mode; 5.85 leaves no margin |
+| 1625 kHz | 3.31 MHz | over 6.63 MS/s | 7.53 MS/s mode only |
+
+This rules out the MT7921 as a transmitter to the ESP32 without changing the ESP32's carrier. An SX1280 can be tuned
+straight to 2437 MHz, so it does not have this problem. It is the easier first partner for the MT7922.
+
+### Hardware here
+
+This computer has an Intel Wi-Fi card (`8086:06f0`) and no MediaTek or Realtek SDR-capable adapter was found. **[here]**
+
+## Suggested order
+
+1. Finish the ESP32 tests above. They need one more ESP32-S3 and an SX1280 module.
+2. Get an MT7922 M.2 card (also sold as AMD RZ616) for a PC with a suitable slot.
+3. Receive the ESP32 or SX1280 with it using gr-lora_sdr, before transmitting anything.
+4. Transmit from the MT7922 to the SX1280 at 2437 MHz, lowest power.
+
+An RTL8812BU stick on USB 3 is a useful independent receiver for checking what the others send.
+
+## Cautions
+
+- Raw transmit bypasses the normal Wi-Fi power and spectrum limits. Check the local 2.4 GHz rules, start at the
+  lowest power, and measure before raising it.
+- The firmware derived from LORA32 is GPL-3.0-or-later, so code built on it must be too.
+- Board backups can contain Wi-Fi passwords and keys. `backups/` is kept out of git.
