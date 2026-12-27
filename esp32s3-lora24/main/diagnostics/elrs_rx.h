@@ -24,13 +24,20 @@
 #define ELRS_TRY_US 5000000
 #define ELRS_WRONG_MAX 3u
 static unsigned elrs_method=2,elrs_guard=40; /* retune this many us after a packet ends */
-static struct {unsigned bytes;bool automatic,hop,reset;int64_t change_at;} elrs;
+static struct {unsigned bytes;bool automatic,hop,fly;int64_t change_at;} elrs; /* fly: elrs_fly.h */
+static void elrs_fly_packet(const uint8_t *,int64_t);
+static void elrs_watch(bool);
+static unsigned elrs_gaps,elrs_restarts,elrs_nudges;
 static elrs_link_t elrs_link;
+static const uint8_t *elrs_saved_uid(void);
 static portMUX_TYPE elrs_lock=portMUX_INITIALIZER_UNLOCKED;
 static esp_timer_handle_t elrs_timer;
 /* The receiver's sample count is its clock: 4 samples are 1 us, on the same
  * crystal as esp_timer. Samples arrive in batches, so the smallest difference
- * seen is the true one plus a fixed short delay. */
+ * seen is the true one plus a fixed short delay. After lost samples only that
+ * difference has to be found again: the link itself runs on esp_timer. */
+#define ELRS_SETTLE 80000u /* samples, 20 ms */
+static volatile uint32_t elrs_settled;static volatile bool elrs_gap_seen;
 static volatile uint32_t elrs_samples;
 static volatile int32_t elrs_lag;
 static int64_t elrs_epoch;
@@ -46,15 +53,16 @@ IRAM_ATTR static void elrs_block(const modem_iq_t *in,unsigned n){
         if(lag<elrs_lag)elrs_lag=lag;
     }
 }
-static void elrs_gap(void){lora_rx_discontinuity();elrs.reset=true;}
+static void elrs_unsettle(void){elrs_lag=INT32_MAX;elrs_settled=elrs_samples+ELRS_SETTLE;}
+static void elrs_gap(void){lora_rx_discontinuity();elrs_unsettle();elrs_gap_seen=true;}
 static void elrs_queue(const uint8_t *p,const lora7_header_t *h,const lora_rx_info_t *info){
     elrs_ended[lora_head&7]=elrs_samples;lora_queue(p,h,info);
 }
-/* Microseconds on the sample clock: now, and for a recent sample count. */
-static int64_t elrs_now(void){return esp_timer_get_time()-elrs_epoch-elrs_lag/4;}
+/* Microseconds since the start: now, and for a recent sample count. */
+static int64_t elrs_now(void){return esp_timer_get_time()-elrs_epoch;}
 static int64_t elrs_when(uint32_t samples){
     int64_t now=elrs_now();
-    return now-(int32_t)((uint32_t)now*4u-samples)/4;
+    return now-(int32_t)((uint32_t)now*4u-(uint32_t)elrs_lag-samples)/4;
 }
 /* The vendor's retune calibrates the oscillator each time: 0.6 ms, sometimes 2.
  * That starves the decoder. Its result is one capacitor setting per frequency,
@@ -81,9 +89,20 @@ static void elrs_tune(unsigned mhz,unsigned method){
     else if(method)set_rf_freq_offset(0,mhz,0);
     else s3_tune(mhz);
 }
+/* The saved settings age as the chip warms up. libphy steps the capacitor down
+ * for reading 2 and up for the others; do the same, one step at a time. When
+ * waiting on one channel, move all the others along with it. */
+static void elrs_correct(void){
+    unsigned state=elrs_unlocked();
+    if(!state)return;
+    unsigned here=elrs_mhz-ELRS_LO_FIRST;int step=state==2?-1:1;elrs_nudges++;
+    if(elrs_link.state==ELRS_TRACK)elrs_pll[here].cap=(elrs_pll[here].cap+step)&511u;
+    else{for(unsigned k=0;k<ELRS_CHANNELS;k++)elrs_pll[k].cap=(elrs_pll[k].cap+step)&511u;elrs_load(here,0);}
+}
 static void elrs_hop(void *unused){
     (void)unused;
     if(!elrs.hop)return;
+    if(elrs_method==2)elrs_correct();
     int64_t change,begin=elrs_now();
     portENTER_CRITICAL(&elrs_lock);
     unsigned mhz=ELRS_LO_FIRST+elrs_link_channel(&elrs_link,begin,elrs_guard,&change);
@@ -105,6 +124,7 @@ static void elrs_led(unsigned step){ /* 1 red, 2 green, 3 blue, 0 off */
     elrs_led_shown=step;led_colour(step==1,step==2,step==3);
 }
 static void elrs_stopped(void){
+    elrs_watch(false);elrs.fly=false;
     elrs_led(0);
     if(elrs.hop){
         elrs.hop=false;(void)esp_timer_stop(elrs_timer);
@@ -119,8 +139,9 @@ static bool elrs_listen(void){
     lora_application=false;
     if(hop){
         elrs_calibrate();set_rf_freq_offset(0,frequency_mhz,0);
-        elrs_epoch=esp_timer_get_time();elrs_samples=0;elrs_lag=INT32_MAX;elrs.reset=false;
+        elrs_epoch=esp_timer_get_time();elrs_samples=0;elrs_gap_seen=false;elrs_unsettle();elrs_gaps=elrs_restarts=elrs_nudges=0;
         elrs_mhz=frequency_mhz;elrs_tune_max=elrs_late_max=0;elrs_report_at=0;elrs_link_start(&elrs_link,elrs.bytes);
+        if(elrs.fly)elrs_link_bind(&elrs_link,elrs_saved_uid());
     }
     modem_ring_decoder_sink(hop?elrs_block:lora_rx_block);modem_ring_decoder_reset(hop?elrs_gap:lora_rx_discontinuity);
     elrs.change_at=esp_timer_get_time()+ELRS_TRY_US;
@@ -134,7 +155,7 @@ static bool elrs_listen(void){
     return true;
 }
 static void elrs_hop_frame(const uint8_t *p,unsigned wrong,uint32_t samples,const lora_rx_info_t *info){
-    if(wrong>ELRS_WRONG_MAX || elrs.reset)return;
+    if(wrong>ELRS_WRONG_MAX || (int32_t)(samples-elrs_settled)<0 || elrs_lag==INT32_MAX)return;
     int64_t at=elrs_when(samples);
     /* Only this task changes the link, so working on a copy is safe. */
     static elrs_link_t next;next=elrs_link;
@@ -145,6 +166,7 @@ static void elrs_hop_frame(const uint8_t *p,unsigned wrong,uint32_t samples,cons
     unsigned mhz=elrs_mhz;bool begin=next.state!=elrs_link.state;
     portENTER_CRITICAL(&elrs_lock);elrs_link=next;portEXIT_CRITICAL(&elrs_lock);
     elrs.automatic=false;
+    if(elrs.fly){elrs_fly_packet(p,at);return;}
     if(begin){elrs_report_at=0;}
     char h[200];unsigned used=snprintf(h,sizeof(h),"ELRSHOPRX %" PRIu32 " %u %u %u.4 %" PRId32 " %u %u %" PRId32 " ",
         (uint32_t)(esp_timer_get_time()/1000),next.state,(unsigned)(next.count&255u),mhz+2u,info->cfo,info->quality,wrong,error);
@@ -152,10 +174,10 @@ static void elrs_hop_frame(const uint8_t *p,unsigned wrong,uint32_t samples,cons
     snprintf(h+used,sizeof(h)-used,"\n");reply(h);
 }
 static void elrs_hop_poll(void){
-    if(elrs.reset){ /* samples were lost, so the sample clock is off: start over */
-        elrs.reset=false;elrs_lag=INT32_MAX;
-        portENTER_CRITICAL(&elrs_lock);elrs_link.state=ELRS_SEARCH;portEXIT_CRITICAL(&elrs_lock);
-        reply("ELRSGAP\n");
+    if(elrs_gap_seen){elrs_gap_seen=false;elrs_gaps++;if(!elrs.fly)reply("ELRSGAP\n");}
+    if(!modem_ring_running()){ /* it stops itself when it loses track of the samples */
+        lora_rx_discontinuity();elrs_unsettle();elrs_restarts++;
+        (void)modem_ring_start(modem_node,1,true);
     }
     if(elrs_link.learning){
         static elrs_link_t next;next=elrs_link;
@@ -164,9 +186,11 @@ static void elrs_hop_poll(void){
     }
     int64_t now=elrs_now();
     portENTER_CRITICAL(&elrs_lock);bool lost=elrs_link_check(&elrs_link,now);portEXIT_CRITICAL(&elrs_lock);
-    if(lost)reply("ELRSLOST\n");
+    if(lost && !elrs.fly)reply("ELRSLOST\n");
     unsigned step=(unsigned)(now/ELRS_LED_STEP_US%5); /* the last two steps are the pause */
-    elrs_led(elrs_link.state==ELRS_TRACK && now-elrs_link.good<300000 && step<3?step+1:0);
+    bool heard=elrs_link.state==ELRS_TRACK && now-elrs_link.good<300000;
+    elrs_led(heard && step<3?step+1:!heard && elrs.fly && !step); /* bound, no radio: red blink */
+    if(elrs.fly)return;
     if(elrs_report_at && now<elrs_report_at)return;
     /* Packets sent so far, by the link's clock. */
     const elrs_link_t *l=&elrs_link;
@@ -197,21 +221,21 @@ static void elrs_follow_test(unsigned count){
     snprintf(h,sizeof(h),"ELRSTUNE follow method=%u hops=%u most_us=%u late_us=%u adc_overruns=%" PRIu32 " bb_overruns=%" PRIu32 " status=%" PRIu32 " depth=%" PRIu32 " stopped=%u\n",
         elrs_method,hops,most,late,r.overruns,r.bb_overruns,r.status,r.bb_depth_max,stopped);reply(h);
 }
-/* Retunes in a scattered order. The second line, with a wrong capacitor value,
- * shows that the check can fail. */
+/* Retunes in a scattered order, with the right capacitor value and with wrong
+ * ones, which shows that the check can fail and which way. */
 static void elrs_lock_test(void){
     if(!modem_idle())return;
     elrs_calibrate();char h[160];unsigned low=511,high=0;
     for(unsigned k=0;k<ELRS_CHANNELS;k++){if(elrs_pll[k].cap<low)low=elrs_pll[k].cap;if(elrs_pll[k].cap>high)high=elrs_pll[k].cap;}
-    for(int error=0;error<=40;error+=20){
-        unsigned bad[2]={0},most=0;
+    for(int error=-40;error<=40;error+=error>-10 && error<10?2:10){
+        unsigned bad[2]={0},most=0,seen[4]={0};
         for(unsigned n=0;n<400;n++){
             int64_t begin=esp_timer_get_time();elrs_load(n*37u%ELRS_CHANNELS,error);
             unsigned took=(unsigned)(esp_timer_get_time()-begin);if(took>most)most=took;
             esp_rom_delay_us(20);bad[0]+=elrs_unlocked()!=0;
-            esp_rom_delay_us(80);bad[1]+=elrs_unlocked()!=0;
+            esp_rom_delay_us(80);unsigned state=elrs_unlocked();bad[1]+=state!=0;seen[state]++;
         }
-        snprintf(h,sizeof(h),"ELRSLOCK cap_error=%d retunes=400 out_of_range_20us=%u out_of_range_100us=%u most_us=%u caps=%u..%u\n",error,bad[0],bad[1],most,low,high);reply(h);
+        snprintf(h,sizeof(h),"ELRSLOCK cap_error=%d retunes=400 out_of_range_20us=%u out_of_range_100us=%u most_us=%u caps=%u..%u readings=%u,%u,%u,%u\n",error,bad[0],bad[1],most,low,high,seen[0],seen[1],seen[2],seen[3]);reply(h);
     }
     rx_ready=false;prepare_rx();reply("OK\n");
 }

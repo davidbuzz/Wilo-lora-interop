@@ -12,7 +12,7 @@ static int64_t beacon_at;
 static void beacon_pause(void){beacon_at=esp_timer_get_time()+BEACON_PAUSE_US;}
 static void beacon_poll(void){
     static const char text[]="ESP32-S3 LORA BEACON 2439.5 MHZ SF7 BW812";
-    if(!modem_ready || terminal_active || modem_ring_running() || esp_timer_get_time()<beacon_at)return;
+    if(!modem_ready || elrs_bound() || terminal_active || modem_ring_running() || esp_timer_get_time()<beacon_at)return;
     beacon_at=esp_timer_get_time()+BEACON_PERIOD_US;
     const unsigned mhz=frequency_mhz,backoff=tx_backoff,repeats=lora_repeats;
     const lora_phy_t phy=lora_phy;

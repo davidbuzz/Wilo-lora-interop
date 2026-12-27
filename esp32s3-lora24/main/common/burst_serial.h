@@ -13,5 +13,6 @@ unsigned burst_serial_baud(void);
 /* Human chat accepts CR as Enter and allows pauses while typing. Raw binary
  * commands retain their existing LF/CRLF framing and three-second timeout. */
 void burst_serial_text_mode(bool enabled);
+void burst_serial_patience(unsigned us);
 bool burst_serial_receive(void *data, size_t size, unsigned timeout_ms);
 bool burst_serial_send(const void *data, size_t size);

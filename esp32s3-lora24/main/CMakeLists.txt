@@ -8,7 +8,7 @@ option(SAMPLE_RATE_PROBE "Build volatile hardware sample-rate diagnostics (never
 set(target_dir "targets/${IDF_TARGET}")
 set(receiver "${target_dir}/receiver.c")
 set(sources "common/burst_serial.c" "common/lora_codec.c" "common/lora_rx.c" "common/lora_wave.c" "common/modem_dsp.c" "common/modem_ring.c" "${target_dir}/modem_fft.S" "${target_dir}/modem_vector.S" "${target_dir}/display_modem.c")
-set(dependencies esp_phy esp_wifi nvs_flash esp_timer esp_driver_uart esp_driver_usb_serial_jtag esp_driver_gpio)
+set(dependencies esp_phy esp_wifi nvs_flash esp_timer esp_driver_uart esp_driver_usb_serial_jtag esp_driver_gpio esp_hal_wdt)
 set(probes)
 
 list(APPEND probes SAMPLE_RATE_PROBE FILTER_REGISTER_PROBE S3_RF_PROBE)

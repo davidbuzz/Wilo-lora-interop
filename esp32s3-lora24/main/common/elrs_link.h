@@ -7,7 +7,9 @@
  * LEARN   byte 2 is not sent. Stay put and note at which hop places packets get
  *         through. They come from few channels, so the right byte 2 is the one
  *         whose hop order puts them on the fewest channels.
- * TRACK   hop along. Every packet corrects the clock. */
+ * TRACK   hop along. Every packet corrects the clock.
+ *
+ * A bound link knows its radio: it ignores every other and skips LEARN. */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -17,12 +19,15 @@
 #define ELRS_SYNC_CHANNEL 41u
 #define ELRS_PER_HOP 4u
 #define ELRS_LOST_US 2000000
+#define ELRS_BOUND_LOST_US 5000000 /* the clocks drift apart 0.2 ms at most in this time */
 #define ELRS_VERSION 3u
 enum {ELRS_SEARCH,ELRS_LEARN,ELRS_TRACK};
 typedef struct {
     unsigned state,bytes,period;       /* us between packets */
     uint8_t uid[4];                    /* binding-ID bytes 2 to 5; the top bit of byte 2 has no effect */
     bool known;                        /* order[] is right for uid */
+    bool bound;
+    bool wide;unsigned ratio;          /* from SYNC: switch mode, telemetry ratio */
     uint16_t seed;
     uint32_t count;                    /* packet counter at `end`; low byte is the ELRS nonce */
     unsigned base;                     /* hop place = base + count/4 */
@@ -50,12 +55,11 @@ static uint16_t elrs_crc(const uint8_t *p,unsigned n,unsigned head,uint32_t crc,
     }
     return crc;
 }
-static bool elrs_checksum(const uint8_t *p,unsigned bytes,uint16_t seed){
+/* With "Wide" switches, stick packets count 1..4 in the checksum: `slot`. */
+static bool elrs_checksum(const uint8_t *p,unsigned bytes,uint16_t seed,unsigned slot){
     if(bytes==13)return elrs_crc(p,11,p[0],seed,16,0x3d65)==(p[11]|p[12]<<8);
     unsigned sent=(unsigned)(p[0]>>2)<<8|p[7],type=p[0]&3u;
-    /* With "Wide" switches, stick packets also count 1..4 in the checksum. */
-    for(unsigned k=0;k<(type?1u:ELRS_PER_HOP+1u);k++)if(elrs_crc(p,7,type|k<<2,seed&0x3fffu,14,0x2e57)==sent)return true;
-    return false;
+    return elrs_crc(p,7,type|(type?0u:slot<<2),seed&0x3fffu,14,0x2e57)==sent;
 }
 static inline unsigned elrs_place(const elrs_link_t *l,uint32_t count){return (l->base+count/ELRS_PER_HOP)%ELRS_PLACES;}
 static void elrs_link_start(elrs_link_t *l,unsigned bytes){
@@ -65,6 +69,10 @@ static void elrs_link_state(elrs_link_t *l,unsigned state){
     l->state=state;
     if(state==ELRS_LEARN){memset(l->heard,0,sizeof(l->heard));l->heard_total=0;l->heard_next=128;l->learning=false;l->try=0;}
     if(state==ELRS_TRACK){l->track_from=l->count;l->track_got=0;}
+}
+static void elrs_link_bind(elrs_link_t *l,const uint8_t uid[4]){
+    memcpy(l->uid,uid,4);elrs_order(l->uid,l->order);l->known=l->bound=true;
+    l->seed=(uint16_t)(uid[2]<<8|uid[3])^ELRS_VERSION;
 }
 /* Try one of the 128 values of byte 2, about 0.1 ms. All at once would hold up
  * the decoder for too long. True when the hop order has just been found. */
@@ -88,12 +96,12 @@ static bool elrs_link_packet(elrs_link_t *l,const uint8_t *p,int64_t at){
     bool sync=(p[0]&3u)==2u,seat=false;
     if(sync){
         uint16_t seed=(uint16_t)(p[5]<<8|p[6])^ELRS_VERSION;
-        if(p[1]>=ELRS_PLACES || !elrs_checksum(p,l->bytes,seed))return false;
-        if(l->state!=ELRS_SEARCH && memcmp(p+4,l->uid+1,3))return false; /* another radio */
+        if(p[1]>=ELRS_PLACES || !elrs_checksum(p,l->bytes,seed,0))return false;
+        if((l->bound || l->state!=ELRS_SEARCH) && memcmp(p+4,l->uid+1,3))return false; /* another radio */
         if(memcmp(p+4,l->uid+1,3))l->known=false;
-        memcpy(l->uid+1,p+4,3);l->seed=seed;
+        memcpy(l->uid+1,p+4,3);l->seed=seed;l->wide=!(p[3]&1u);l->ratio=p[3]>>1&7u;
         seat=l->state==ELRS_SEARCH;
-    }else if(l->state==ELRS_SEARCH || !elrs_checksum(p,l->bytes,l->seed))return false;
+    }else if(l->state==ELRS_SEARCH)return false;
     if(!seat){
         int64_t since=at-l->end;
         int32_t steps=(int32_t)((since+(since<0?-(int64_t)l->period/2:(int64_t)l->period/2))/(int32_t)l->period);
@@ -102,7 +110,7 @@ static bool elrs_link_packet(elrs_link_t *l,const uint8_t *p,int64_t at){
         bool fits=error>-700 && error<700;
         if(sync && (!fits || (count&255u)!=p[2] || elrs_place(l,count)!=p[1]))seat=true; /* the radio restarted */
         else{
-            if(!fits)return false;
+            if(!fits || (!sync && !elrs_checksum(p,l->bytes,l->seed,l->wide?count%ELRS_PER_HOP+1u:0u)))return false;
             l->count=count;l->end=at-error+error/4;
         }
     }
@@ -134,8 +142,8 @@ static bool elrs_link_check(elrs_link_t *l,int64_t now){
     /* A wrong hop order gets almost nothing in its first second. */
     if(l->state==ELRS_TRACK){
         int64_t gone=(now-l->end)/(int32_t)l->period+(int32_t)(l->count-l->track_from);
-        if(gone>1000000/(int32_t)l->period && gone<1200000/(int32_t)l->period && l->track_got*10<gone)l->known=false;
-        else if(now-l->good<ELRS_LOST_US)return false;
+        if(!l->bound && gone>1000000/(int32_t)l->period && gone<1200000/(int32_t)l->period && l->track_got*10<gone)l->known=false;
+        else if(now-l->good<(l->bound?ELRS_BOUND_LOST_US:ELRS_LOST_US))return false;
     }else if(now-l->good<ELRS_LOST_US*2)return false;
     l->state=ELRS_SEARCH;return true;
 }

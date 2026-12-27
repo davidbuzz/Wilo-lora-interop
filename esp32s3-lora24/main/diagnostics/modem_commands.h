@@ -230,6 +230,7 @@ static void modem_dac_pulse(unsigned clock,unsigned mode,unsigned hold_ms,unsign
 #include "lora_tx.h"
 #include "bb_capture.h"
 #include "elrs_rx.h"
+#include "elrs_fly.h"
 static bool modem_listen(void){
     prepare_rx();s_loaded_words=0;
     if(modem_lora){
@@ -323,6 +324,7 @@ static bool modem_command(char *line) {
     }else if(sscanf(line,"ELRSTUNE %u %u %c",&n,&units,&extra)==2 && n<=3 && units>=1 && units<=1000){
         elrs_tune_test(n,units);
     }else if(!strcmp(line,"ELRSLOCK")){elrs_lock_test();
+    }else if(!strncmp(line,"ELRS",4) && elrs_fly_command(line)){
     }else if(sscanf(line,"ELRSSET %u %u %c",&n,&units,&extra)==2 && n<=2 && units<=3000){
         elrs_method=n;elrs_guard=units;reply("OK\n");
     }else if(!strcmp(line,"LORABENCH")){

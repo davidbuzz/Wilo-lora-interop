@@ -737,6 +737,7 @@ void app_main(void) {
     lora_trig_init();
     modem_ready=modem_ring_init();
     modem_sequence=(uint16_t)esp_random();
+    elrs_restore();
 
     char line[BURST_SERIAL_LINE_CAPACITY];
     int owner=-1;
@@ -744,17 +745,19 @@ void app_main(void) {
     for(;;) {
         modem_poll();
         elrs_poll();
+        elrs_fly_poll();
         beacon_poll();
         if(esp_timer_get_time()>=lease_deadline)owner=-1;
         int status=burst_serial_poll_line(line,sizeof(line));
         if(!status){vTaskDelay(1);continue;}
-        beacon_pause();
+        beacon_pause();elrs_fly_pause();
         int port=burst_serial_port();
         if(owner>=0 && owner!=port){reply("ERR busy\n");continue;}
         if(status<0){reply("ERR command_length\n");continue;}
         owner=port;
         if(!strcmp(line,"RELEASE")) {
-            (void)modem_ring_stop();
+            if(elrs_running() && !elrs.fly)(void)modem_idle();
+            else if(!elrs.fly)(void)modem_ring_stop();
             reply("OK\n");owner=-1;
         } else {
             handle_command(line);

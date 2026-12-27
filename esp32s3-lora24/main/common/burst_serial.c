@@ -19,6 +19,7 @@
 #define COMMAND_SIZE BURST_SERIAL_LINE_CAPACITY
 static burst_serial_port_t active_port = BURST_SERIAL_USB;
 static bool text_mode;
+static unsigned patience;
 static unsigned next_port;
 static struct {
     char line[COMMAND_SIZE];
@@ -130,7 +131,11 @@ int burst_serial_poll_line(char *line, size_t capacity) {
     return 0;
 }
 
+/* Give up on a send after this many microseconds; 0 for the usual limits. */
+void burst_serial_patience(unsigned us) { patience = us; }
+
 static int64_t transfer_deadline(size_t size) {
+    if (patience) return esp_timer_get_time() + patience;
     int64_t timeout = active_port == BURST_SERIAL_UART
         ? 2000000 + (int64_t)size * 10000000 / CONFIG_ESP_SDR_UART_BAUD
         : 3000000;
