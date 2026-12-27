@@ -101,6 +101,18 @@ A working ESP32 pair does not prove SX1280 compatibility: both ends could share 
 The owner has a RadioMaster XR4 Gemini receiver. It has two Semtech **LR1121** chips, which do real LoRa at 2.4 GHz,
 driven by an ordinary ESP32. **It can be our real-LoRa-chip test partner**, in place of buying an SX1280 module first.
 
+Specifications from the [seller's page](https://www.nextfpv.com.au/products/radiomaster-xr4-gemini-xrossband-dual-band-expresslrs-receiver), supplied by the owner **[reported]**:
+
+| | |
+|---|---|
+| Processor | ESP32D4 |
+| Radios | 2 x Semtech LR1121, 2.4 GHz and sub-GHz 900 MHz |
+| Supply | 4.5 to 8.4 V DC, so 5 V from USB is fine and **3.3 V is too low** |
+| Transmit power (telemetry) | 100 mW. Turn it down for bench tests |
+| Antenna connectors | 2 x IPEX-1, dual-band T antennas included |
+| Serial ports | 1: CRSF. 2: UART |
+| Shipped firmware | ExpressLRS v3.5.1, target `RadioMaster XR4 2.4/900 Gemini RX` |
+
 ### Fit with our firmware
 
 | | LR1121 at 2.4 GHz | Our ESP32-S3 firmware |
