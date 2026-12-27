@@ -141,10 +141,11 @@ Board: ESP32-D0WDQ6, 4 MB, MAC `3c:61:05:11:c4:30`, blue LED on GPIO 2. **[here]
 - `firmware-esp-sdr-classic/`: official ESP-SDR images, plus a copy patched to 921600 baud by
   `tools/patch_listener_baud.py`. The board's old CP2102 USB chip cannot reach ESP-SDR's 2 Mbaud. **[here]**
 - `classic-listener/`: a change to ESP-SDR commit `18edfec1d3ca0477a99aaf9c7a4158bb55ee7b0b` that detects LoRa on the
-  chip and lights the blue LED, with no PC. Apply `esp-sdr.patch` and copy the two headers to `main/targets/esp32/`.
-  On saved recordings it detected 96% or more of slices with the S3 sending and none without. **Not yet run on the board.**
-- `tools/listen.py` records and analyses, `tools/stitch.py` tries to rebuild a message, `tools/rx_led.py` is the slower
-  PC-driven LED, and `tools/send_loop.py` makes the S3 send once a second.
+  chip and lights the blue LED, with no PC. Built images are in its `firmware/` folder. Apply `esp-sdr.patch` and copy the two headers to `main/targets/esp32/`.
+  On saved recordings it detected 96% or more of slices with the S3 sending and none without. Flashed to the board.
+- Flash and open ports by `/dev/serial/by-id/` name. The `ttyUSB` numbers of the two boards have swapped once already.
+- `tools/listen.py` records and analyses, `tools/stitch.py` tries to rebuild a message, and
+  `tools/send_loop.py` makes the S3 send once a second.
 
 The LED means "LoRa heard on this channel", from any sender. It does not mean a message was read.
 
