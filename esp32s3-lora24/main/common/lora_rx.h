@@ -1,0 +1,21 @@
+#pragma once
+#include "modem_dsp.h"
+#include "lora_codec.h"
+#include "lora_phy.h"
+/* quality: mean dechirped peak power fraction of the payload, 0..1000.
+ * cfo: carrier offset estimate in Hz (sender minus receiver). */
+typedef struct {uint16_t quality;int32_t cfo;} lora_rx_info_t;
+typedef void (*lora_packet_fn)(const uint8_t *,const lora7_header_t *,const lora_rx_info_t *);
+typedef struct {
+    uint32_t input,samples,ffts,syncs,headers,packets,header_fail,crc_fail,discontinuities;
+    uint32_t fft_max,block_max,fft_cycles,block_cycles;
+    uint16_t quality;
+    int16_t timing;
+    int32_t cfo;
+} lora_rx_stats_t;
+/* SF7 receiver at the lora_phy bandwidth. Input is 4 MS/s complex baseband
+ * from the native mixer, with a remaining +500 kHz carrier. */
+void lora_rx_start(lora_packet_fn);
+void lora_rx_block(const modem_iq_t *,unsigned);
+void lora_rx_discontinuity(void);
+lora_rx_stats_t lora_rx_stats(void);

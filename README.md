@@ -34,7 +34,8 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 
 ### Our firmware (`esp32s3-lora24`)
 
-The source is not in this repository yet. The working copy is `~/Downloads/esp32s3-lora24`.
+Source, tests and prebuilt images are in [`esp32s3-lora24/`](esp32s3-lora24/). Its [README](esp32s3-lora24/README.md) has the
+full command list. It is GPL-3.0-or-later; see its `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 
 | | |
 |---|---|
@@ -54,14 +55,14 @@ Simulation results from the firmware's README **[source]**:
 
 ### Flashing and the speed check
 
-`merged-flash-at-0x0.bin` is 780368 bytes. Its bootloader header is a valid ESP32-S3 image. **[here]**
+`esp32s3-lora24/firmware/s3-lora24/merged-flash-at-0x0.bin` is 780368 bytes. Its bootloader header is a valid ESP32-S3 image. **[here]**
 SHA-256: `36bf994bb5c689621a482b0d81061f1ab79da645d518610152ec59a4390d5ae7`
 
 Back up first, because flashing replaces what is on the board:
 
 ```sh
 esptool -p /dev/ttyUSB0 -b 921600 read-flash 0 0x800000 backups/original.bin    # 8 MB board
-esptool --chip esp32s3 -p /dev/ttyUSB0 -b 921600 write-flash 0x0 merged-flash-at-0x0.bin
+esptool --chip esp32s3 -p /dev/ttyUSB0 -b 921600 write-flash 0x0 esp32s3-lora24/firmware/s3-lora24/merged-flash-at-0x0.bin
 python tools/bench.py /dev/ttyACM0      # does not transmit
 ```
 
