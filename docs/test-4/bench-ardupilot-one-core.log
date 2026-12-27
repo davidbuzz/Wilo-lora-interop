@@ -1,0 +1,347 @@
+Hard resetting with a watchdog...
+   0.0 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooESP-ROM:esp32s3-20210327
+   0.0 Build:Mar 27 2021
+   0.0 rst:0x15 (USB_UART_CHIP_RESET),boot:0x28 (SPI_FAST_FLASH_BOOT)
+   0.0 Saved PC:0x4037fc86
+   0.0 SPIWP:0xee
+   0.0 mode:DIO, clock div:1
+   0.0 load:0x3fce2820,len:0x12d4
+   0.0 load:0x403c8700,len:0x4
+   0.0 load:0x403c8704,len:0xb90
+   0.0 load:0x403cb700,len:0x2e34
+   0.0 entry 0x403c88a0
+   0.2 [0;32mI (176) cpu_start: Multicore app[0m
+   0.2 [0;32mI (185) cpu_start: Pro cpu start user code[0m
+   0.2 [0;32mI (185) cpu_start: cpu freq: 240000000 Hz[0m
+   0.2 [0;32mI (185) app_init: Application information:[0m
+   0.2 [0;32mI (188) app_init: ELF file SHA256:  d5b461c12b466736...[0m
+   0.2 [0;32mI (194) app_init: ESP-IDF:          cc3203dc[0m
+   0.2 [0;32mI (199) efuse_init: Min chip rev:     v0.0[0m
+   0.2 [0;32mI (204) efuse_init: Max chip rev:     v0.99 [0m
+   0.2 [0;32mI (209) efuse_init: Chip rev:         v0.2[0m
+   0.2 [0;32mI (214) heap_init: Initializing. RAM available for dynamic allocation:[0m
+   0.2 [0;32mI (221) heap_init: At 3FCA8F80 len 00040790 (257 KiB): RAM[0m
+   0.2 [0;32mI (227) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+   0.2 [0;32mI (233) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+   0.2 [0;32mI (239) heap_init: At 600FE100 len 00001EE8 (7 KiB): RTCRAM[0m
+   0.3 [0;32mI (246) spi_flash: detected chip: gd[0m
+   0.3 [0;32mI (250) spi_flash: flash io: qio[0m
+   0.3 [0;33mW (254) i2c: This driver is an old driver, please migrate your application code to adapt `driver/i2c_master.h`[0m
+   0.3 [0;32mI (267) main_task: Started on CPU0[0m
+   0.3 [0;32mI (270) main_task: Calling app_main()[0m
+   0.3 virtual void ESP32::Scheduler::init():76 running with CONFIG_FREERTOS_HZ=1000
+   0.3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+   0.3 RCOutput::init() - channels available: 4
+   0.3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+   0.3 [0;32mI (297) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.3 [0;32mI (306) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.3 [0;32mI (315) gpio: GPIO[5]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.3 [0;32mI (324) gpio: GPIO[41]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.3 Init ArduCopter V4.8.0-dev (3695e9ef)
+   0.3 Free RAM: 225280
+   0.4 OK created task _main_thread on FASTCPU
+   0.4 OK created task _timer_thread on FASTCPU
+   0.4 OK created task _rcout_thread on SLOWCPU
+   0.4 OK created task _rcin_thread on SLOWCPU
+   0.4 OK created task _uart_thread on FASTCPU
+   0.4 No sdcard setup.
+   0.4 OK created task _io_thread on SLOWCPU
+   0.4 OK created task _storage_thread on SLOWCPU
+   0.4 [0;32mI (389) main_task: Returned from app_main()[0m
+   5.4 LOAD t=5143 loop_hz=150.0 of 150 heap_free=249776 largest=184320 least_ever=247424
+   5.4 LOAD   APM_LOAD         core 1 prio  1    0.0%  stack_left 3420
+   5.4 LOAD   IDLE0            core 0 prio  0   89.0%  stack_left 836
+   5.4 LOAD   IDLE1            core 1 prio  0   99.6%  stack_left 836
+   5.4 LOAD   APM_MAIN         core 0 prio 24    4.3%  stack_left 2852
+   5.4 LOAD   APM_TIMER        core 0 prio 23    1.3%  stack_left 2364
+   5.4 LOAD   APM_RCOUT        core 0 prio 10    1.0%  stack_left 844
+   5.4 LOAD   log_io           core 0 prio  6    1.1%  stack_left 1596
+   5.4 LOAD   SchedulerIO:APM  core 0 prio  5    0.9%  stack_left 2412
+   5.4 LOAD   APM_I2C:0        core 0 prio  5    1.1%  stack_left 3052
+   5.4 LOAD   APM_RCIN         core 0 prio  5    0.0%  stack_left 2380
+   5.4 LOAD   APM_STORAGE      core 0 prio  4    0.1%  stack_left 1240
+   5.5 LOAD   APM_UART         core 0 prio 23    0.4%  stack_left 1612
+   5.5 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+   5.5 LOAD   ipc1             core 1 prio 24    0.4%  stack_left 800
+   5.5 LOAD   ipc0             core 0 prio 24    0.4%  stack_left 800
+  10.5 LOAD t=10225 loop_hz=150.0 of 150 heap_free=249312 largest=184320 least_ever=247424
+  10.5 LOAD   APM_LOAD         core 1 prio  1    1.6%  stack_left 2188
+  10.5 LOAD   IDLE0            core 0 prio  0   92.3%  stack_left 836
+  10.5 LOAD   IDLE1            core 1 prio  0   98.4%  stack_left 836
+  10.5 LOAD   APM_MAIN         core 0 prio 24    1.6%  stack_left 2852
+  10.5 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  10.5 LOAD   APM_RCOUT        core 0 prio 10    1.0%  stack_left 844
+  10.5 LOAD   log_io           core 0 prio  6    1.1%  stack_left 1596
+  10.5 LOAD   SchedulerIO:APM  core 0 prio  5    0.9%  stack_left 2412
+  10.5 LOAD   APM_RCIN         core 0 prio  5    0.0%  stack_left 2380
+  10.5 LOAD   APM_STORAGE      core 0 prio  4    0.1%  stack_left 1240
+  10.5 LOAD   APM_I2C:0        core 0 prio  5    1.1%  stack_left 3052
+  10.5 LOAD   APM_UART         core 0 prio 23    0.4%  stack_left 1612
+  10.5 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  10.5 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  10.6 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  14.7 spi device constructed SPI:bmi270:0:0
+  14.7 BMI270 initialized after 1 retries
+  15.4 Init Gyro**
+  15.6 LOAD t=15307 loop_hz=150.0 of 150 heap_free=241944 largest=180224 least_ever=241704
+  15.6 LOAD   APM_LOAD         core 1 prio  1    1.6%  stack_left 2172
+  15.6 LOAD   IDLE0            core 0 prio  0   88.3%  stack_left 836
+  15.6 LOAD   IDLE1            core 1 prio  0   98.4%  stack_left 836
+  15.6 LOAD   APM_MAIN         core 0 prio 24    1.9%  stack_left 2660
+  15.6 LOAD   APM_SPI:0        core 0 prio 24    2.9%  stack_left 2784
+  15.6 LOAD   APM_TIMER        core 0 prio 23    1.6%  stack_left 2236
+  15.6 LOAD   APM_UART         core 0 prio 23    0.6%  stack_left 1436
+  15.6 LOAD   log_io           core 0 prio  6    1.1%  stack_left 1596
+  15.6 LOAD   APM_RCIN         core 0 prio  5    0.1%  stack_left 2284
+  15.6 LOAD   SchedulerIO:APM  core 0 prio  5    1.3%  stack_left 2028
+  15.6 LOAD   APM_STORAGE      core 0 prio  4    0.1%  stack_left 680
+  15.6 LOAD   APM_I2C:0        core 0 prio  5    1.1%  stack_left 2988
+  15.6 LOAD   APM_RCOUT        core 0 prio 10    1.0%  stack_left 844
+  15.6 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  15.6 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  15.8 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  15.8 loop_rate: actual: 150.000000Hz, expected: 150Hz
+  20.6 LOAD t=20394 loop_hz=149.9 of 150 heap_free=241728 largest=180224 least_ever=241512
+  20.6 LOAD   APM_SPI:0        core 0 prio 24   16.4%  stack_left 2784
+  20.6 LOAD   APM_MAIN         core 0 prio 24   28.4%  stack_left 2660
+  20.7 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2236
+  20.7 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  20.7 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  20.7 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  20.7 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  20.7 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  20.7 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 680
+  20.7 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2172
+  20.7 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  20.7 LOAD   IDLE0            core 0 prio  0   42.7%  stack_left 836
+  20.7 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  20.7 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  20.7 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  20.7 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  25.7 LOAD t=25482 loop_hz=150.0 of 150 heap_free=241728 largest=180224 least_ever=241512
+  25.7 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2172
+  25.7 LOAD   IDLE0            core 0 prio  0   41.3%  stack_left 740
+  25.7 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  25.7 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  25.8 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  25.8 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  25.8 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  25.8 LOAD   APM_RCIN         core 0 prio  5    1.1%  stack_left 2284
+  25.8 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 680
+  25.8 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  25.8 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  25.8 LOAD   APM_MAIN         core 0 prio 24   30.1%  stack_left 2660
+  25.8 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  25.8 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  25.8 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  25.8 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  25.8 loop_rate: actual: 149.982513Hz, expected: 150Hz
+  30.8 LOAD t=30570 loop_hz=149.9 of 150 heap_free=241728 largest=180224 least_ever=241512
+  30.8 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2172
+  30.8 LOAD   IDLE0            core 0 prio  0   41.4%  stack_left 740
+  30.8 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  30.8 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  30.8 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2236
+  30.8 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  30.9 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  30.9 LOAD   APM_RCIN         core 0 prio  5    1.1%  stack_left 2284
+  30.9 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 680
+  30.9 LOAD   APM_MAIN         core 0 prio 24   29.9%  stack_left 2660
+  30.9 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  30.9 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  30.9 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  30.9 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  30.9 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  35.8 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  35.8 loop_rate: actual: 150.055206Hz, expected: 150Hz
+  35.9 LOAD t=35657 loop_hz=150.0 of 150 heap_free=241728 largest=180224 least_ever=241512
+  35.9 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2156
+  35.9 LOAD   IDLE0            core 0 prio  0   41.9%  stack_left 740
+  35.9 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  35.9 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  35.9 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2236
+  35.9 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  35.9 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  35.9 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  36.0 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  36.0 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  36.0 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  36.0 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  36.0 LOAD   APM_MAIN         core 0 prio 24   29.5%  stack_left 2660
+  36.0 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  36.0 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  36.0 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  41.0 LOAD t=40745 loop_hz=150.0 of 150 heap_free=241696 largest=180224 least_ever=241480
+  41.0 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  41.0 LOAD   APM_MAIN         core 0 prio 24   29.5%  stack_left 2660
+  41.0 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  41.0 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2236
+  41.0 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  41.0 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  41.0 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  41.0 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  41.0 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  41.0 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2156
+  41.1 LOAD   IDLE0            core 0 prio  0   41.9%  stack_left 740
+  41.1 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  41.1 LOAD   APM_I2C:0        core 0 prio  5    1.8%  stack_left 2988
+  41.1 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  41.1 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  45.9 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  45.9 loop_rate: actual: 150.033997Hz, expected: 150Hz
+  46.1 LOAD t=45833 loop_hz=150.0 of 150 heap_free=241696 largest=180224 least_ever=241480
+  46.1 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2156
+  46.1 LOAD   IDLE0            core 0 prio  0   41.7%  stack_left 740
+  46.1 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  46.1 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  46.1 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  46.1 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  46.1 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  46.1 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  46.1 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  46.1 LOAD   APM_MAIN         core 0 prio 24   29.7%  stack_left 2660
+  46.1 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  46.1 LOAD   APM_I2C:0        core 0 prio  5    1.8%  stack_left 2988
+  46.2 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  46.2 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  46.2 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  46.2 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  51.2 LOAD t=50920 loop_hz=150.0 of 150 heap_free=241696 largest=180224 least_ever=241480
+  51.2 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2092
+  51.2 LOAD   IDLE0            core 0 prio  0   41.7%  stack_left 740
+  51.2 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  51.2 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  51.2 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  51.2 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  51.2 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  51.2 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  51.2 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  51.2 LOAD   APM_I2C:0        core 0 prio  5    1.8%  stack_left 2988
+  51.2 LOAD   APM_MAIN         core 0 prio 24   29.6%  stack_left 2660
+  51.2 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  51.2 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  51.2 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  51.2 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  51.3 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  55.9 loop_rate: actual: 149.960907Hz, expected: 150Hz
+  56.3 LOAD t=56008 loop_hz=150.0 of 150 heap_free=241696 largest=180224 least_ever=241480
+  56.3 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2092
+  56.3 LOAD   IDLE0            core 0 prio  0   41.8%  stack_left 740
+  56.3 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  56.3 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  56.3 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  56.3 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  56.3 LOAD   APM_RCIN         core 0 prio  5    1.1%  stack_left 2284
+  56.3 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  56.3 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  56.3 LOAD   APM_MAIN         core 0 prio 24   29.6%  stack_left 2660
+  56.3 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  56.3 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  56.3 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  56.3 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  56.3 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  61.3 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  61.3 LOAD t=61095 loop_hz=150.1 of 150 heap_free=241696 largest=180224 least_ever=241480
+  61.3 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2092
+  61.4 LOAD   IDLE0            core 0 prio  0   41.8%  stack_left 740
+  61.4 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  61.4 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  61.4 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  61.4 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  61.4 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  61.4 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  61.4 LOAD   APM_RCIN         core 0 prio  5    1.1%  stack_left 2284
+  61.4 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  61.4 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  61.4 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  61.4 LOAD   APM_MAIN         core 0 prio 24   29.6%  stack_left 2660
+  61.4 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  61.4 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  61.4 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  65.9 loop_rate: actual: 150.028671Hz, expected: 150Hz
+  66.4 LOAD t=66183 loop_hz=150.0 of 150 heap_free=241696 largest=180224 least_ever=241456
+  66.4 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  66.4 LOAD   APM_MAIN         core 0 prio 24   29.6%  stack_left 2660
+  66.4 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  66.5 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  66.5 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  66.5 LOAD   APM_RCIN         core 0 prio  5    1.1%  stack_left 2284
+  66.5 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  66.5 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  66.5 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2092
+  66.5 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  66.5 LOAD   IDLE0            core 0 prio  0   41.8%  stack_left 740
+  66.5 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  66.5 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  66.5 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  66.5 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  66.5 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  71.5 LOAD t=71273 loop_hz=150.1 of 150 heap_free=241696 largest=180224 least_ever=241456
+  71.5 LOAD   APM_LOAD         core 1 prio  1    1.8%  stack_left 2092
+  71.5 LOAD   IDLE0            core 0 prio  0   41.8%  stack_left 740
+  71.5 LOAD   IDLE1            core 1 prio  0   98.2%  stack_left 836
+  71.5 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  71.5 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  71.6 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  71.6 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  71.6 LOAD   APM_RCIN         core 0 prio  5    1.1%  stack_left 2284
+  71.6 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  71.6 LOAD   APM_MAIN         core 0 prio 24   29.6%  stack_left 2660
+  71.6 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  71.6 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  71.6 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  71.6 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  71.6 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  75.9 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  75.9 loop_rate: actual: 150.040680Hz, expected: 150Hz
+  76.6 LOAD t=76360 loop_hz=150.0 of 150 heap_free=241696 largest=180224 least_ever=241456
+  76.6 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2092
+  76.6 LOAD   IDLE0            core 0 prio  0   41.8%  stack_left 740
+  76.6 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  76.6 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  76.6 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  76.6 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  76.6 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  76.6 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  76.7 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  76.7 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  76.7 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  76.7 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  76.7 LOAD   APM_MAIN         core 0 prio 24   29.6%  stack_left 2660
+  76.7 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  76.7 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  76.7 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  81.7 LOAD t=81448 loop_hz=150.2 of 150 heap_free=241696 largest=180224 least_ever=241456
+  81.7 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  81.7 LOAD   APM_MAIN         core 0 prio 24   29.6%  stack_left 2660
+  81.7 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  81.7 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  81.7 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  81.7 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  81.7 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  81.7 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  81.7 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2092
+  81.8 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  81.8 LOAD   IDLE0            core 0 prio  0   41.7%  stack_left 740
+  81.8 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  81.8 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  81.8 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 800
+  81.8 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  81.8 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380
+  85.9 loop_rate: actual: 149.954605Hz, expected: 150Hz
+  86.8 LOAD t=86536 loop_hz=150.1 of 150 heap_free=241696 largest=180224 least_ever=241456
+  86.8 LOAD   APM_LOAD         core 1 prio  1    1.7%  stack_left 2044
+  86.8 LOAD   IDLE0            core 0 prio  0   41.7%  stack_left 740
+  86.8 LOAD   IDLE1            core 1 prio  0   98.3%  stack_left 836
+  86.8 LOAD   APM_SPI:0        core 0 prio 24   16.2%  stack_left 2784
+  86.8 LOAD   APM_UART         core 0 prio 23    3.6%  stack_left 1356
+  86.8 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1596
+  86.8 LOAD   APM_RCIN         core 0 prio  5    1.0%  stack_left 2284
+  86.8 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2028
+  86.8 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 648
+  86.8 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 844
+  86.8 LOAD   APM_MAIN         core 0 prio 24   29.7%  stack_left 2660
+  86.8 LOAD   APM_I2C:0        core 0 prio  5    1.7%  stack_left 2988
+  86.9 LOAD   APM_TIMER        core 0 prio 23    1.4%  stack_left 2236
+  86.9 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 800
+  86.9 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1380

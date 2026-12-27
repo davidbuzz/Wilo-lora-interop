@@ -59,3 +59,13 @@ Not yet tried with the real radio. It still holds 192 KB of RAM for samples.
 ArduPilot has this board as `esp32s3m5stampfly`. Its own Wi-Fi must be off, since
 the radio is ours. Open questions: free RAM, whether ArduPilot fits on one core,
 and that saving parameters to flash stops both cores for a moment.
+
+## ArduPilot alone on the Stamp Fly, one core (`bench-ardupilot-one-core.log`)
+
+Cut-down ArduCopter (no EKF, compass, logging or Wi-Fi), USB power, motors not powered, no receiver yet:
+
+- the flight loop starts about 16 s after power-on and holds 150 Hz
+- core 0 is about 58% busy (main loop 30%, gyro reading 16%); core 1 is free for the receiver
+- 241 KB of memory is free. The receiver's sample buffer needs 192 KB as it is now, and radio start-up needs more
+
+The first 15 s of load figures are from start-up, before the gyro is read, and do not count.
