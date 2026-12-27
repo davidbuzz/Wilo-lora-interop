@@ -34,6 +34,13 @@ menu "ESP-SDR transport"
             engine. Exposes finite TXRAW, TXIQ8 and TXRAMP commands over the
             existing burst serial transport.
 
+    config ESP_SDR_BEACON
+        bool "Send a LoRa burst every second from power-on"
+        depends on IDF_TARGET_ESP32S3
+        default y
+        help
+            Runs without a PC, at the lowest power. Serial commands pause it.
+
     config ESP_SDR_TX_LED_GPIO
         int "Addressable RGB LED shown red while transmitting (-1 = none)"
         depends on IDF_TARGET_ESP32S3

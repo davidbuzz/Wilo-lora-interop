@@ -1,17 +1,19 @@
 diff --git a/main/targets/esp32/receiver.c b/main/targets/esp32/receiver.c
-index ac415cd..1828ba0 100644
+index ac415cd..cd53467 100644
 --- a/main/targets/esp32/receiver.c
 +++ b/main/targets/esp32/receiver.c
-@@ -220,6 +220,8 @@ static bool capture(unsigned n, unsigned rate, unsigned format) {
+@@ -220,7 +220,10 @@ static bool capture(unsigned n, unsigned rate, unsigned format) {
  #define BURST_MAX_RATE  6
  #include "burst_commands.h"
  
 +#include "lora_led.h"
 +
  static void command(char *line) {
++    if (lora_led_handle(line)) return;
      if (burst_version_command(line)) return;
      if (burst_gpio_command(line)) return;
-@@ -288,5 +290,6 @@ void app_main(void) {
+ #ifdef RING_PROBE
+@@ -288,5 +291,6 @@ void app_main(void) {
      REG_CLR_BIT(RX_GAIN, BIT(23)); /* Hardware AGC is the default. */
      fflush(stdout);
      burst_serial_init();

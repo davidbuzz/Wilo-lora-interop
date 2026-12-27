@@ -497,6 +497,7 @@ static bool terminal_active;
 static void terminal_emit(unsigned source,const uint8_t *text,unsigned length);
 #include "modem_commands.h"
 #include "terminal_chat.h"
+#include "beacon.h"
 
 static void handle_command(char *line) {
     if(terminal_command(line))return;
@@ -742,9 +743,11 @@ void app_main(void) {
     int64_t lease_deadline=0;
     for(;;) {
         modem_poll();
+        beacon_poll();
         if(esp_timer_get_time()>=lease_deadline)owner=-1;
         int status=burst_serial_poll_line(line,sizeof(line));
         if(!status){vTaskDelay(1);continue;}
+        beacon_pause();
         int port=burst_serial_port();
         if(owner>=0 && owner!=port){reply("ERR busy\n");continue;}
         if(status<0){reply("ERR command_length\n");continue;}

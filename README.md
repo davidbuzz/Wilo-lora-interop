@@ -22,6 +22,18 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 | Chat between two boards | Needs a second board |
 | Non-ESP32 version | Research only. MediaTek MT7922 is the best candidate |
 
+## Running on power alone
+
+Both boards work with only power connected, in any order. **[here]**
+
+- **ESP32-S3:** sends a LoRa burst every second at 2439.5 MHz, SF7, 812.5 kHz, lowest power. Red LED while sending.
+  This is `main/diagnostics/beacon.h`; turn it off with `ESP_SDR_BEACON=n`. A serial command pauses it for 10 seconds,
+  and `CHAT` holds it off until `/exit`.
+- **Classic ESP32:** listens and lights its blue LED while it hears LoRa. Sending `SYNC` over serial switches it to the
+  normal ESP-SDR protocol; 10 seconds without a command restarts it into LED mode. `LORALED?` reports what it heard.
+
+Measured with no PC program: 10 flashes for 10.8 seconds of listening, 0 errors.
+
 ## ESP32-S3
 
 ### Origin
@@ -56,8 +68,8 @@ Simulation results from the firmware's README **[source]**:
 
 ### Flashing and the speed check
 
-`esp32s3-lora24/firmware/s3-lora24/merged-flash-at-0x0.bin` is 780368 bytes. Its bootloader header is a valid ESP32-S3 image. **[here]**
-SHA-256: `36bf994bb5c689621a482b0d81061f1ab79da645d518610152ec59a4390d5ae7`
+`esp32s3-lora24/firmware/s3-lora24/merged-flash-at-0x0.bin` is 783456 bytes. Its bootloader header is a valid ESP32-S3 image. **[here]**
+SHA-256: `37a82c975dc810005db6002437162324728db8c93ec3fd7d3c5a1251ef300d59`
 
 Back up first, because flashing replaces what is on the board:
 
@@ -108,8 +120,7 @@ Each slice was compared with the signal the firmware should send.
 
 The S3's RGB LED lights while a LoRa frame is on the air (`main/diagnostics/tx_led.h`). It is GPIO 48 on the
 ESP32-S3-DevKitM-1; change `ESP_SDR_TX_LED_GPIO` for other boards. This board's LED takes red first, not green first.
-**The prebuilt images in `esp32s3-lora24/firmware/` are older and do not have it**, and `tools/firmware.py verify`
-reports the changed source files. Build from source with ESP-IDF at the commit above.
+The prebuilt images in `esp32s3-lora24/firmware/` include it and the power-on beacon.
 
 ### Next tests
 
@@ -144,8 +155,7 @@ Board: ESP32-D0WDQ6, 4 MB, MAC `3c:61:05:11:c4:30`, blue LED on GPIO 2. **[here]
   chip and lights the blue LED, with no PC. Built images are in its `firmware/` folder. Apply `esp-sdr.patch` and copy the two headers to `main/targets/esp32/`.
   On saved recordings it detected 96% or more of slices with the S3 sending and none without. Flashed to the board.
 - Flash and open ports by `/dev/serial/by-id/` name. The `ttyUSB` numbers of the two boards have swapped once already.
-- `tools/listen.py` records and analyses, `tools/stitch.py` tries to rebuild a message, and
-  `tools/send_loop.py` makes the S3 send once a second.
+- `tools/listen.py` records and analyses, `tools/stitch.py` tries to rebuild a message,.
 
 The LED means "LoRa heard on this channel", from any sender. It does not mean a message was read.
 

@@ -33,6 +33,9 @@ class Listener:
         time.sleep(1.5)
         nonce = str(random.randrange(1, 10**9))
         self.s.reset_input_buffer()
+        self.s.write(b"\nSYNC\n")  # ends LED mode
+        time.sleep(0.3)
+        self.s.reset_input_buffer()
         self.s.write(f"\nSYNC {nonce}\n".encode())
         end = time.time() + 5
         while time.time() < end:
