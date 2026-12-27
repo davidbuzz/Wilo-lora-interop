@@ -1,0 +1,279 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David Buzz <davidbuzz@gmail.com>
+Date: Mon, 28 Dec 2026 02:27:17 +1000
+Subject: [PATCH 3/3] AP_HAL_ESP32: take sticks from an ELRS receiver on the
+ other core
+
+The receiver is an ESP-IDF component from outside this tree. Parameters are saved
+only while disarmed, with the receiver paused. Stabilize in all mode positions,
+arming on channel 5.
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+---
+ libraries/AP_HAL/board/esp32.h                |  5 ++++
+ libraries/AP_HAL_ESP32/RCInput.cpp            | 27 +++++++++++++++++++
+ libraries/AP_HAL_ESP32/RCInput.h              |  3 +++
+ libraries/AP_HAL_ESP32/Scheduler.cpp          | 26 +++++++++++++++++-
+ libraries/AP_HAL_ESP32/Storage.cpp            | 21 +++++++++++++++
+ .../esp32s3m5stampfly-elrs/defaults.parm      |  8 ++++++
+ .../hwdef/esp32s3m5stampfly-elrs/hwdef.dat    |  7 ++---
+ .../targets/esp32s3/esp-idf/CMakeLists.txt    | 12 ++++++++-
+ 8 files changed, 104 insertions(+), 5 deletions(-)
+
+diff --git a/libraries/AP_HAL/board/esp32.h b/libraries/AP_HAL/board/esp32.h
+index 0badfd6563..0c9c082774 100644
+--- a/libraries/AP_HAL/board/esp32.h
++++ b/libraries/AP_HAL/board/esp32.h
+@@ -22,6 +22,11 @@
+ #define HAL_BOARD_NAME "ESP32"
+ 
+ // which core the less urgent threads run on, and those with no fixed core
++// software ExpressLRS receiver on core 1
++#ifndef HAL_ESP32_ELRS_ENABLED
++#define HAL_ESP32_ELRS_ENABLED 0
++#endif
++
+ #ifndef HAL_ESP32_SLOWCPU
+ #define HAL_ESP32_SLOWCPU 1
+ #endif
+diff --git a/libraries/AP_HAL_ESP32/RCInput.cpp b/libraries/AP_HAL_ESP32/RCInput.cpp
+index dbceb689ce..3ace563f19 100644
+--- a/libraries/AP_HAL_ESP32/RCInput.cpp
++++ b/libraries/AP_HAL_ESP32/RCInput.cpp
+@@ -22,6 +22,10 @@
+ 
+ #include <AP_Math/AP_Math.h>
+ 
++#if HAL_ESP32_ELRS_ENABLED
++#include "elrs_air.h"
++#endif
++
+ using namespace ESP32;
+ 
+ extern const AP_HAL::HAL& hal;
+@@ -115,6 +119,29 @@ void RCInput::_timer_tick(void)
+         return;
+     }
+ 
++#if HAL_ESP32_ELRS_ENABLED
++    // the receiver runs on the other core. It gives no frames without
++    // packets from the radio, so the normal RC failsafe applies.
++    if (!elrs_started && hal.scheduler->is_system_initialized()) {
++        elrs_started = true;
++        if (!elrs_air_begin()) {
++            printf("ELRS receiver: no memory\n");
++        }
++    }
++    uint16_t sticks[16];
++    if (elrs_started && elrs_air_channels(sticks)) {
++        const elrs_air_status_t st = elrs_air_status();
++        WITH_SEMAPHORE(rcin_mutex);
++        _rcin_timestamp_last_signal = AP_HAL::micros();
++        _num_channels = ARRAY_SIZE(sticks);
++        for (uint8_t i=0; i<ARRAY_SIZE(sticks); i++) {
++            // CRSF scale to microseconds: 172..1811 is 988..2012
++            _rc_values[i] = (sticks[i] * 5U) / 8U + 880U;
++        }
++        _rx_link_quality = st.quality;
++    }
++#endif
++
+ #if AP_RCPROTOCOL_ENABLED
+     AP_RCProtocol &rcprot = AP::RC();
+ 
+diff --git a/libraries/AP_HAL_ESP32/RCInput.h b/libraries/AP_HAL_ESP32/RCInput.h
+index 8c30731001..53b0700758 100644
+--- a/libraries/AP_HAL_ESP32/RCInput.h
++++ b/libraries/AP_HAL_ESP32/RCInput.h
+@@ -58,6 +58,9 @@ private:
+     int16_t _rx_link_quality = -1;
+     uint32_t _rcin_timestamp_last_signal;
+     bool _init;
++#if HAL_ESP32_ELRS_ENABLED
++    bool elrs_started;
++#endif
+ 
+     bool pulse_input_enabled;
+ 
+diff --git a/libraries/AP_HAL_ESP32/Scheduler.cpp b/libraries/AP_HAL_ESP32/Scheduler.cpp
+index d19e6ca62d..91ae3d3e01 100644
+--- a/libraries/AP_HAL_ESP32/Scheduler.cpp
++++ b/libraries/AP_HAL_ESP32/Scheduler.cpp
+@@ -128,7 +128,7 @@ void Scheduler::init()
+     }
+ 
+ #if HAL_ESP32_LOAD_REPORT_ENABLED
+-    xTaskCreatePinnedToCore(_load_report, "APM_LOAD", 4096, this, 1, nullptr, 1);
++    xTaskCreatePinnedToCore(_load_report, "APM_LOAD", 4096, this, 1, nullptr, HAL_ESP32_SLOWCPU);
+ #endif
+ 
+     //   xTaskCreatePinnedToCore(_print_profile, "APM_PROFILE", IO_SS, this, IO_PRIO, nullptr,SLOWCPU);
+@@ -473,6 +473,10 @@ void Scheduler::_storage_thread(void* arg)
+ }
+ 
+ #if HAL_ESP32_LOAD_REPORT_ENABLED
++#if HAL_ESP32_ELRS_ENABLED
++#include "elrs_air.h"
++#include <AP_Notify/AP_Notify.h>
++#endif
+ // every 5 seconds: share of its core each task used, and free memory
+ void Scheduler::_load_report(void *arg)
+ {
+@@ -480,7 +484,20 @@ void Scheduler::_load_report(void *arg)
+     static struct { TaskHandle_t handle; uint32_t time; } last[32];
+     uint32_t last_total = 0;
+     while (true) {
++#if HAL_ESP32_ELRS_ENABLED
++        // once a second: the sticks as the flight code sees them
++        for (uint8_t s=0; s<5; s++) {
++            vTaskDelay(pdMS_TO_TICKS(1000));
++            uint16_t ch[8] {};
++            hal.rcin->read(ch, ARRAY_SIZE(ch));
++            const elrs_air_status_t e = elrs_air_status();
++            printf("STICKS live=%u quality=%u armed=%u mode=%u rc_failsafe=%u roll=%u pitch=%u throttle=%u yaw=%u ch5=%u ch6=%u ch7=%u ch8=%u\n",
++                   e.live, e.quality, unsigned(hal.util->get_soft_armed()), unsigned(AP_Notify::flags.flight_mode), unsigned(AP_Notify::flags.failsafe_radio),
++                   ch[0], ch[1], ch[2], ch[3], ch[4], ch[5], ch[6], ch[7]);
++        }
++#else
+         vTaskDelay(pdMS_TO_TICKS(5000));
++#endif
+         uint32_t total = 0;
+         const UBaseType_t n = uxTaskGetSystemState(now, ARRAY_SIZE(now), &total);
+         const uint32_t span = total - last_total;
+@@ -490,6 +507,13 @@ void Scheduler::_load_report(void *arg)
+                unsigned(heap_caps_get_free_size(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL)),
+                unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL)),
+                unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL)));
++#if HAL_ESP32_ELRS_ENABLED
++        const elrs_air_status_t e = elrs_air_status();
++        printf("ELRS state=%u running=%u live=%u quality=%u packets=%lu frames=%lu failsafes=%lu gaps=%lu restarts=%lu status=%lu hops=%lu hop_us=%lu late_us=%lu nudges=%lu busy=%u.%u%% slice=%lu\n",
++               e.state, e.running, e.live, e.quality, (unsigned long)e.packets, (unsigned long)e.frames, (unsigned long)e.failsafes,
++               (unsigned long)e.gaps, (unsigned long)e.restarts, (unsigned long)e.status, (unsigned long)e.hops,
++               (unsigned long)e.hop_most_us, (unsigned long)e.hop_late_us, (unsigned long)e.nudges, e.busy/10, e.busy%10, (unsigned long)e.slice_most);
++#endif
+         for (UBaseType_t i=0; i<n; i++) {
+             uint32_t before = 0;
+             for (const auto &l : last) {
+diff --git a/libraries/AP_HAL_ESP32/Storage.cpp b/libraries/AP_HAL_ESP32/Storage.cpp
+index 2cb71f73d3..a89691a600 100644
+--- a/libraries/AP_HAL_ESP32/Storage.cpp
++++ b/libraries/AP_HAL_ESP32/Storage.cpp
+@@ -19,6 +19,10 @@
+ 
+ //#define STORAGEDEBUG 1
+ 
++#if HAL_ESP32_ELRS_ENABLED
++#include "elrs_air.h"
++#endif
++
+ using namespace ESP32;
+ 
+ extern const AP_HAL::HAL& hal;
+@@ -95,6 +99,23 @@ void Storage::_timer_tick(void)
+         return;
+     }
+ 
++#if HAL_ESP32_ELRS_ENABLED
++    // a flash write needs both cores, and the receiver never gives its
++    // core up. Save only while disarmed, everything at once, with the
++    // receiver paused.
++    if (hal.util->get_soft_armed()) {
++        return;
++    }
++    elrs_air_pause();
++    for (uint16_t line=0; line<STORAGE_NUM_LINES; line++) {
++        if (_dirty_mask.get(line)) {
++            _flash_write(line);
++        }
++    }
++    elrs_air_resume();
++    return;
++#endif
++
+     // write out the first dirty line. We don't write more
+     // than one to keep the latency of this call to a minimum
+     uint16_t i;
+diff --git a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
+index 8c41731742..c054087065 100644
+--- a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
++++ b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/defaults.parm
+@@ -8,6 +8,14 @@ LOG_DISARMED 0
+ SCHED_LOOP_RATE 150 # flash won't go faster :(
+ 
+ # RC from the on-chip ELRS receiver
++RC5_OPTION 153 # arm switch: ELRS sends arming on channel 5
++FLTMODE_CH 6
++FLTMODE1 0 # Stabilize everywhere: it needs no GPS, compass or EKF
++FLTMODE2 0
++FLTMODE3 0
++FLTMODE4 0
++FLTMODE5 0
++FLTMODE6 0
+ FS_THR_ENABLE 3 # land: the receiver goes silent when it loses the radio
+ 
+ # tuning parameters from mission planner's wizard
+diff --git a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat
+index 2f73dae0dd..cc741cd431 100644
+--- a/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat
++++ b/libraries/AP_HAL_ESP32/hwdef/esp32s3m5stampfly-elrs/hwdef.dat
+@@ -5,9 +5,7 @@ include ../esp32s3m5stampfly/hwdef.dat
+ 
+ undef HAL_ESP32_WIFI
+ undef AP_RCPROTOCOL_ENABLED
+-define AP_RCPROTOCOL_ENABLED 1
+-define AP_RCPROTOCOL_BACKEND_DEFAULT_ENABLED 0
+-define AP_RCPROTOCOL_CRSF_ENABLED 1
++define AP_RCPROTOCOL_ENABLED 0
+ define HAL_CRSF_TELEM_ENABLED 0
+ 
+ # attitude from DCM: enough for Stabilize and Acro
+@@ -61,3 +59,6 @@ define AP_EXTERNAL_CONTROL_ENABLED 0
+ define HAL_ESP32_SLOWCPU 0
+ define HAL_ESP32_ANYCPU 0
+ define HAL_ESP32_LOAD_REPORT_ENABLED 1
++
++# built from ../stampfly/elrs_receiver, see ELRS_RECEIVER_DIR in stampfly/build.sh
++define HAL_ESP32_ELRS_ENABLED 1
+diff --git a/libraries/AP_HAL_ESP32/targets/esp32s3/esp-idf/CMakeLists.txt b/libraries/AP_HAL_ESP32/targets/esp32s3/esp-idf/CMakeLists.txt
+index c80e0bf990..0deb97299f 100644
+--- a/libraries/AP_HAL_ESP32/targets/esp32s3/esp-idf/CMakeLists.txt
++++ b/libraries/AP_HAL_ESP32/targets/esp32s3/esp-idf/CMakeLists.txt
+@@ -7,6 +7,14 @@ project(ardupilot)
+ # Include for ESP-IDF build system functions
+ include($ENV{IDF_PATH}/tools/cmake/idf.cmake)
+ 
++# a component from outside this tree: the software ELRS receiver
++if(DEFINED ENV{ELRS_RECEIVER_DIR})
++    idf_build_component("$ENV{ELRS_RECEIVER_DIR}")
++    set(elrs_component elrs_receiver)
++    set(elrs_library idf::elrs_receiver)
++    set(elrs_defaults "$ENV{ELRS_RECEIVER_DIR}/sdkconfig.defaults")
++endif()
++
+ # Create idf::esp32 and idf::freertos static libraries
+ idf_build_process(esp32s3
+     # try and trim the build; additional components
+@@ -28,10 +36,11 @@ idf_build_process(esp32s3
+                esp_system
+                esp_rom
+                esp_timer
++               ${elrs_component}
+ 
+     # treat sdkconfig as build product generated by the defaults
+     SDKCONFIG ${CMAKE_BINARY_DIR}/sdkconfig
+-    SDKCONFIG_DEFAULTS ${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults
++    SDKCONFIG_DEFAULTS ${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults ${elrs_defaults}
+     BUILD_DIR ${CMAKE_BINARY_DIR}
+ )
+ 
+@@ -115,6 +124,7 @@ target_link_libraries(${elf_file}
+                 idf::esp_system
+                 idf::esp_rom
+                 idf::esp_timer
++                ${elrs_library}
+                 )
+ 
+ # Attach additional targets to the executable file for flashing,
+-- 
+2.43.0
+

@@ -146,7 +146,7 @@ static void modem_stats(void) {
         " symbols=%" PRIu32 " frames=%" PRIu32 " crc_fail=%" PRIu32 " header_fail=%" PRIu32
         " syncs=%" PRIu32 " discontinuities=%" PRIu32 " quality=%u fft_cycles=%" PRIu32
         " bb_overruns=%" PRIu32 " bb_depth=%" PRIu32 " decode_cycles=%" PRIu32 "\n",
-        modem_ring_running(),r.units,r.pairs,r.late_max,r.slice_max,r.overruns,r.status,r.detail,
+        modem_ring_running(),r.units,(uint32_t)r.pairs,r.late_max,r.slice_max,r.overruns,r.status,r.detail,
         r.event_drops,d.samples,d.symbols,d.frames,d.crc_fail,d.header_fail,d.syncs,d.discontinuities,d.quality,d.fft_cycles,
         r.bb_overruns,r.bb_depth_max,r.decode_max);
     reply(h);
@@ -327,6 +327,8 @@ static bool modem_command(char *line) {
     }else if(!strcmp(line,"ELRSLOAD")){elrs_load_report();
     }else if(sscanf(line,"ELRSCORES %u %c",&n,&extra)==1 && (n==1 || n==2)){
         if(modem_idle()){elrs_cores=n;reply("OK\n");}
+    }else if(sscanf(line,"ELRSBANKS %u %c",&n,&extra)==1 && (n==2 || n==3)){
+        if(modem_idle())reply(modem_ring_banks(n)?"OK\n":"ERR elrs_banks\n");
     }else if(!strncmp(line,"ELRS",4) && elrs_fly_command(line)){
     }else if(sscanf(line,"ELRSSET %u %u %c",&n,&units,&extra)==2 && n<=2 && units<=3000){
         elrs_method=n;elrs_guard=units;reply("OK\n");

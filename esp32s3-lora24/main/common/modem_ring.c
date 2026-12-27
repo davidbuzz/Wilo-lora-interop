@@ -19,7 +19,11 @@
 #define END_GUARD 1024u
 #define SENTINEL 0xa5c33c5au
 #define NONE 0xffffffffu
+#ifdef MODEM_RAW_ONLY /* only modem_ring_raw_sink is used: no second core */
+#define BB_SLOTS 1u
+#else
 #define BB_SLOTS 128u
+#endif
 #define MEMW() __asm__ volatile("memw" ::: "memory")
 static volatile unsigned requested,busy;
 static volatile unsigned generation;
@@ -45,6 +49,9 @@ static unsigned decode_epoch;
 static modem_block_fn decoder_sink;
 static void (*decoder_reset)(void);
 static void (*raw_sink)(const uint32_t *,unsigned,unsigned);
+/* Banks lowest..2 take turns. With two, a bank must be decoded before the other
+ * one is full; with three there is one whole bank of slack. */
+static unsigned lowest;
 static inline uint32_t *bank(unsigned b){return (uint32_t *)(0x3fcb0000u+b*65536u);}
 HOT static void select_bank(uint32_t saved,unsigned b) {
     REG_WRITE(OWNER,(saved&~15u)|(1u<<b));MEMW();
@@ -127,7 +134,7 @@ HOT static void retire(unsigned b) {
 }
 HOT static void slice(void) {
     if(!fifo_count)return;
-    MEMW();if(!raw_sink && bb_head-bb_tail>=BB_SLOTS-8)return; /* bounded backpressure; ADC poll continues */
+    MEMW();if(!raw_sink && bb_head-bb_tail+8>=BB_SLOTS)return; /* bounded backpressure; ADC poll continues */
     unsigned b=fifo[0],left=units[b].count-units[b].used,n=left>512?512:left;
     unsigned start=esp_cpu_get_cycle_count();
     const unsigned first=(units[b].first+units[b].used)&MASK;
@@ -150,20 +157,24 @@ HOT static void run(void) {
     stream_epoch++;decode_epoch=stream_epoch;
     if(!capture_units)modem_native_sink(queue_baseband);
     unsigned start_probe[3]={0},end_probe[3]={0};
+    const unsigned base=capture_units?0:lowest;
+    /* The first long slice must not make the bank change late. In raw mode a slice
+     * can contain a retune and a packet as well. */
+    const unsigned floor=raw_sink?30000:8192;
     /* Snapshot diagnostics tolerate the initial ADC index/tap bias at the
      * faster clocks. Steady 16 MS/s DSP keeps the cheaper short probes. */
     unsigned start_guard=capture_units?3072:START_GUARD;
     unsigned end_guard=capture_units?4096:END_GUARD;
-    for(unsigned b=0;b<3;b++)fill(b,0,16384);
+    for(unsigned b=base;b<3;b++)fill(b,0,16384);
     unsigned cpp=rate==0?3:rate==1?6:15;
     uint32_t saved=REG_READ(OWNER),ctrl=0x00024000u|(rate==1?BIT(15):rate==6?BIT(16):0);
     unsigned irq=portSET_INTERRUPT_MASK_FROM_ISR();
     REG_WRITE(CTRL,0);REG_WRITE(0x60033d90u,0x000c2040u);
-    REG_WRITE(CTRL,ctrl);select_bank(saved,0);REG_WRITE(CTRL,ctrl|BIT(31));
+    REG_WRITE(CTRL,ctrl);select_bank(saved,base);REG_WRITE(CTRL,ctrl|BIT(31));
     unsigned epoch=esp_cpu_get_cycle_count(),w0=REG_READ(INDEX)&MASK;
-    unsigned expected=(w0-256u)&MASK,b=0;bool prepared=false;
+    unsigned expected=(w0-256u)&MASK,b=base;bool prepared=false;
     for(unsigned unit=0;;unit++) {
-        unsigned next=(b+1)%3,written,observed;
+        unsigned next=b<2?b+1:base,written,observed;
         bool need_next=!capture_units || unit+1<capture_units;
         bool stop=!need_next;
         for(;;) {
@@ -175,14 +186,15 @@ HOT static void run(void) {
             /* Keep the oldest completed bank available for the full two-bank
              * grace period. Do not erase its tail early merely to prefill a
              * future bank while there is still time to finish processing it. */
-            if(!prepared && need_next && (!units[next].pending || written>=THRESHOLD-2048)) {
+            unsigned budget=stats.slice_max>floor?stats.slice_max:floor;
+            const bool last=base?written+budget/cpp+256>=THRESHOLD:written>=THRESHOLD-2048;
+            if(!prepared && need_next && (!units[next].pending || last)) {
                 retire(next);
                 start_probe[next]=(expected+THRESHOLD)&MASK;
                 end_probe[next]=(start_probe[next]+THRESHOLD)&MASK;
                 fill(next,start_probe[next],start_guard);fill(next,end_probe[next],end_guard);
                 prepared=true;continue;
             }
-            unsigned budget=stats.slice_max>8192?stats.slice_max:8192;
             if(!capture_units && written+budget/cpp+256<THRESHOLD)slice();
         }
         if(stats.status)break;
@@ -221,7 +233,11 @@ static void task(void *unused) {
 bool modem_ring_init(void) {
     /* The empty-queue branch uses taskYIELD, which only schedules equal/higher
      * priority tasks. Keep main and DSP equal so command handling can run. */
+#ifdef MODEM_RAW_ONLY
+    (void)decode_task;(void)decoder;
+#else
     if(xTaskCreatePinnedToCore(decode_task,"modem_dsp",4096,NULL,1,&decoder,0)!=pdPASS)return false;
+#endif
     return xTaskCreatePinnedToCore(task,"modem_rx",8192,NULL,4,&worker,1)==pdPASS;
 }
 static bool launch(void) {
@@ -246,6 +262,10 @@ bool modem_ring_start(uint8_t node,int mix_sign,bool conjugate) {
     if(requested || busy)return false;
     node_id=node;sign=mix_sign;invert=conjugate;rate=6;capture_units=0;
     return launch();
+}
+bool modem_ring_banks(unsigned count){
+    if(busy || requested || count<2 || count>3)return false;
+    lowest=3-count;MEMW();return true;
 }
 bool modem_ring_running(void){MEMW();return busy || requested || bb_head!=bb_tail;}
 bool modem_ring_stop(void) {

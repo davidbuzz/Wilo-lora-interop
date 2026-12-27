@@ -1,0 +1,36 @@
+> SYNC 1
+SYNC 1
+> ELRSSHOW 0
+OK
+> MODEMOFF
+OK
+> ELRSCORES 1
+OK
+> ELRSBANKS 3
+OK
+> ELRSHOP 1 8
+OK
+> ELRSLOAD
+ELRSLOAD cores=1 busy=61.5% ffts=63508 fft_cycles=7739 longest_slice=11461 overruns=0 idle_check=0 chip_cycles=0.000 worst_difference=0
+> LORASTATS
+LORASTATS input=42427109 samples=8618868 ffts=67334 syncs=0 headers=0 packets=0 header_fail=0 crc_fail=0 discontinuities=0 fft_max=7832 block_max=11171 quality=36 timing=0 cfo_hz=0 event_drops=0 adc_overruns=0 bb_overruns=0 status=0 bb_depth=0
+> MODEMOFF
+OK
+> ELRSTUNE 3 1000
+ELRSTUNE follow method=2 hops=1013 most_us=61 late_us=0 adc_overruns=0 bb_overruns=0 status=0 depth=0 stopped=1
+> ELRSBANKS 2
+OK
+> ELRSHOP 1 8
+OK
+> ELRSLOAD
+ELRSLOAD cores=1 busy=61.5% ffts=381043 fft_cycles=7739 longest_slice=11498 overruns=0 idle_check=0 chip_cycles=0.000 worst_difference=0
+> LORASTATS
+LORASTATS input=242503037 samples=49263353 ffts=384869 syncs=0 headers=0 packets=0 header_fail=0 crc_fail=0 discontinuities=0 fft_max=7878 block_max=11191 quality=49 timing=0 cfo_hz=0 event_drops=0 adc_overruns=0 bb_overruns=0 status=0 bb_depth=0
+> MODEMOFF
+OK
+> ELRSTUNE 3 1000
+ELRSTUNE follow method=2 hops=1013 most_us=59 late_us=0 adc_overruns=0 bb_overruns=0 status=0 depth=0 stopped=1
+> ELRSBANKS 3
+OK
+
+[exited with code 0]

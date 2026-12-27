@@ -1,0 +1,341 @@
+.iram0.vectors             1027   1077379072
+.iram0.text               93123   1077380100
+.dram0.dummy              94208   1070104576
+.dram0.data               21644   1070198784
+.dram0.bss                74936   1070220432
+.flash.text              901552   1107296288
+.flash.rodata            192768   1007550752
+.dram0.heap_start             0   1070295368
+Hash of data verified.
+Hash of data verified.
+Hash of data verified.
+   0.0 ESP-ROM:esp32s3-20210327
+   0.0 Build:Mar 27 2021
+   0.0 rst:0x15 (USB_UART_CHIP_RESET),boot:0x28 (SPI_FAST_FLASH_BOOT)
+   0.0 Saved PC:0x4038310a
+   0.0 SPIWP:0xee
+   0.0 mode:DIO, clock div:1
+   0.0 load:0x3fce2820,len:0x12d4
+   0.0 load:0x403c8700,len:0x4
+   0.0 load:0x403c8704,len:0xb90
+   0.0 load:0x403cb700,len:0x2e34
+   0.0 entry 0x403c88a0
+   0.2 [0;32mI (229) cpu_start: Multicore app[0m
+   0.2 [0;32mI (238) cpu_start: Pro cpu start user code[0m
+   0.2 [0;32mI (238) cpu_start: cpu freq: 240000000 Hz[0m
+   0.2 [0;32mI (238) app_init: Application information:[0m
+   0.2 [0;32mI (241) app_init: ELF file SHA256:  6d5e696de474e96b...[0m
+   0.3 [0;32mI (247) app_init: ESP-IDF:          cc3203dc[0m
+   0.3 [0;32mI (251) efuse_init: Min chip rev:     v0.0[0m
+   0.3 [0;32mI (256) efuse_init: Max chip rev:     v0.99 [0m
+   0.3 [0;32mI (261) efuse_init: Chip rev:         v0.2[0m
+   0.3 [0;32mI (266) heap_init: Initializing. RAM available for dynamic allocation:[0m
+   0.3 [0;32mI (273) heap_init: At 3FCB6948 len 000096B8 (37 KiB): RAM[0m
+   0.3 [0;32mI (279) heap_init: At 3FCE0000 len 00009710 (37 KiB): RAM[0m
+   0.3 [0;32mI (285) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+   0.3 [0;32mI (291) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+   0.3 [0;32mI (298) heap_init: At 600FE100 len 00001EE8 (7 KiB): RTCRAM[0m
+   0.3 [0;32mI (304) spi_flash: detected chip: gd[0m
+   0.3 [0;32mI (308) spi_flash: flash io: qio[0m
+   0.3 [0;33mW (312) i2c: This driver is an old driver, please migrate your application code to adapt `driver/i2c_master.h`[0m
+   0.3 [0;32mI (325) main_task: Started on CPU0[0m
+   0.3 [0;32mI (327) main_task: Calling app_main()[0m
+   0.3 virtual void ESP32::Scheduler::init():76 running with CONFIG_FREERTOS_HZ=1000
+   0.3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+   0.3 RCOutput::init() - channels available: 4
+   0.4 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+   0.4 [0;32mI (355) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.4 [0;32mI (364) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.4 [0;32mI (373) gpio: GPIO[5]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.4 [0;32mI (382) gpio: GPIO[41]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+   0.4 Init ArduCopter V4.8.0-dev (3695e9ef)
+   0.4 Free RAM: 34816
+   0.4 OK created task _main_thread on FASTCPU
+   0.4 OK created task _timer_thread on FASTCPU
+   0.4 OK created task _rcout_thread on SLOWCPU
+   0.4 OK created task _rcin_thread on SLOWCPU
+   0.4 OK created task _uart_thread on FASTCPU
+   0.4 No sdcard setup.
+   0.4 OK created task _io_thread on SLOWCPU
+   0.5 OK created task _storage_thread on SLOWCPU
+   0.5 [0;32mI (453) main_task: Returned from app_main()[0m
+   5.5 LOAD t=5149 loop_hz=150.0 of 150 heap_free=58132 largest=31744 least_ever=54372
+   5.5 ELRS state=0 running=0 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=0.0% slice=0
+   5.5 LOAD   APM_LOAD         core 0 prio  1    0.0%  stack_left 3304
+   5.5 LOAD   IDLE1            core 1 prio  0   99.5%  stack_left 840
+   5.5 LOAD   IDLE0            core 0 prio  0   88.7%  stack_left 840
+   5.5 LOAD   APM_MAIN         core 0 prio 24    4.5%  stack_left 2872
+   5.5 LOAD   APM_TIMER        core 0 prio 23    1.3%  stack_left 2224
+   5.5 LOAD   APM_RCOUT        core 0 prio 10    0.9%  stack_left 816
+   5.5 LOAD   log_io           core 0 prio  6    1.1%  stack_left 1600
+   5.5 LOAD   SchedulerIO:APM  core 0 prio  5    0.9%  stack_left 2400
+   5.5 LOAD   APM_RCIN         core 0 prio  5    0.0%  stack_left 2256
+   5.5 LOAD   APM_STORAGE      core 0 prio  4    0.1%  stack_left 1244
+   5.5 LOAD   APM_I2C:0        core 0 prio  5    1.1%  stack_left 3040
+   5.5 LOAD   APM_UART         core 0 prio 23    0.4%  stack_left 1584
+   5.5 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3368
+   5.5 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+   5.6 LOAD   ipc1             core 1 prio 24    0.5%  stack_left 804
+   5.6 LOAD   ipc0             core 0 prio 24    0.4%  stack_left 804
+  10.6 LOAD t=10249 loop_hz=150.0 of 150 heap_free=57676 largest=31744 least_ever=54372
+  10.6 ELRS state=0 running=0 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=0.0% slice=0
+  10.6 LOAD   APM_LOAD         core 0 prio  1    1.8%  stack_left 1880
+  10.6 LOAD   IDLE1            core 1 prio  0  100.0%  stack_left 840
+  10.6 LOAD   IDLE0            core 0 prio  0   90.4%  stack_left 840
+  10.6 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  10.6 LOAD   APM_RCOUT        core 0 prio 10    1.0%  stack_left 816
+  10.6 LOAD   log_io           core 0 prio  6    1.1%  stack_left 1600
+  10.6 LOAD   SchedulerIO:APM  core 0 prio  5    0.9%  stack_left 2400
+  10.6 LOAD   APM_UART         core 0 prio 23    0.4%  stack_left 1584
+  10.6 LOAD   APM_RCIN         core 0 prio  5    0.0%  stack_left 2256
+  10.6 LOAD   APM_STORAGE      core 0 prio  4    0.1%  stack_left 1244
+  10.6 LOAD   APM_I2C:0        core 0 prio  5    1.2%  stack_left 3040
+  10.6 LOAD   APM_MAIN         core 0 prio 24    1.6%  stack_left 2872
+  10.6 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  10.6 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  10.6 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  10.7 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3368
+  14.8 spi device constructed SPI:bmi270:0:0
+  14.8 BMI270 initialized after 1 retries
+  15.5 Init Gyro**
+  15.5 [0;32mI (15497) pp: pp rom version: e7ae62f[0m
+  15.5 [0;32mI (15504) net80211: net80211 rom version: e7ae62f[0m
+  15.5 I (15514) wifi:wifi driver task: 3fcf1788, prio:23, stack:3584, core=0
+  15.5 I (15524) wifi:wifi firmware version: ccaebfa
+  15.5 I (15529) wifi:wifi certification version: v7.0
+  15.5 I (15534) wifi:config NVS flash: disabled
+  15.5 I (15539) wifi:config nano formating: disabled
+  15.6 I (15545) wifi:Init data frame dynamic rx buffer num: 2
+  15.6 I (15551) wifi:Init static rx mgmt buffer num: 5
+  15.6 I (15557) wifi:Init management short buffer num: 32
+  15.6 I (15562) wifi:Init dynamic tx buffer num: 1
+  15.6 I (15568) wifi:Init static tx FG buffer num: 2
+  15.6 I (15573) wifi:Init static rx buffer size: 1600
+  15.6 I (15578) wifi:Init static rx buffer num: 2
+  15.6 I (15583) wifi:Init dynamic rx buffer num: 2
+  15.6 [0;32mI (15589) wifi_init: accept mbox: 6[0m
+  15.6 [0;32mI (15602) wifi_init: udp mbox: 6[0m
+  15.6 [0;32mI (15609) wifi_init: tcp mbox: 6[0m
+  15.6 [0;32mI (15615) wifi_init: tcp tx win: 5744[0m
+  15.6 [0;32mI (15622) wifi_init: tcp rx win: 5744[0m
+  15.6 [0;32mI (15627) wifi_init: tcp mss: 1440[0m
+  15.6 [0;32mI (15632) phy_init: phy_version 680,a6008b2,Jun  4 2024,16:41:10[0m
+  15.6 [0;33mW (15638) phy_init: failed to load RF calibration data (0x1102), falling back to full calibration[0m
+  15.7 [0;33mW (15682) phy_init: saving new calibration data because of checksum failure, mode(2)[0m
+  15.7 I (15692) wifi:mode : null
+  15.7 I (15692) wifi:Set ps type: 0, coexist: 0
+  15.7 I (15693) wifi:ic_enable_sniffer
+  15.8 ELRS receiver started
+  15.8 LOAD t=15512 loop_hz=150.0 of 150 heap_free=13300 largest=7168 least_ever=13016
+  15.8 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=21.2% slice=11218
+  15.8 LOAD   modem_rx         core 1 prio  4    0.0%  stack_left 7172
+  15.8 LOAD   APM_LOAD         core 0 prio  1    1.8%  stack_left 1880
+  15.8 LOAD   IDLE1            core 1 prio  0   99.2%  stack_left 840
+  15.8 LOAD   IDLE0            core 0 prio  0   82.0%  stack_left 840
+  15.9 LOAD   APM_MAIN         core 0 prio 24    1.9%  stack_left 2664
+  15.9 LOAD   APM_SPI:0        core 0 prio 24    3.5%  stack_left 2788
+  15.9 LOAD   APM_UART         core 0 prio 23    0.8%  stack_left 1408
+  15.9 LOAD   APM_TIMER        core 0 prio 23    1.6%  stack_left 2224
+  15.9 LOAD   log_io           core 0 prio  6    1.1%  stack_left 1600
+  15.9 LOAD   SchedulerIO:APM  core 0 prio  5    1.3%  stack_left 2016
+  15.9 LOAD   APM_RCIN         core 0 prio  5    0.0%  stack_left 2112
+  15.9 LOAD   APM_STORAGE      core 0 prio  4    0.1%  stack_left 1244
+  15.9 LOAD   APM_I2C:0        core 0 prio  5    1.2%  stack_left 3040
+  15.9 LOAD   APM_ELRS         core 0 prio  6    2.1%  stack_left 1516
+  15.9 LOAD   APM_RCOUT        core 0 prio 10    0.9%  stack_left 816
+  15.9 loop_rate: actual: 150.000000Hz, expected: 150Hz
+  15.9 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  15.9 LOAD   ipc1             core 1 prio 24    0.2%  stack_left 804
+  15.9 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  15.9 LOAD   wifi             core 0 prio 23    1.8%  stack_left 1148
+  15.9 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3368
+  15.9 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  21.0 LOAD t=20647 loop_hz=149.8 of 150 heap_free=13032 largest=7168 least_ever=12632
+  21.0 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12331
+  21.0 LOAD   modem_rx         core 1 prio  4    0.6%  stack_left 7172
+  21.0 LOAD   APM_LOAD         core 0 prio  1    1.5%  stack_left 1880
+  21.0 LOAD   IDLE0            core 0 prio  0   38.4%  stack_left 744
+  21.0 LOAD   IDLE1            core 1 prio  0    0.0%  stack_left 840
+  21.0 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  21.0 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  21.0 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  21.0 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  21.0 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  21.0 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  21.0 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  21.0 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  21.0 LOAD   APM_I2C:0        core 0 prio  5    2.2%  stack_left 2848
+  21.0 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  21.0 LOAD   APM_MAIN         core 0 prio 24   30.7%  stack_left 2664
+  21.1 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  21.1 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  21.1 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  21.1 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3352
+  21.1 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  25.9 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  25.9 loop_rate: actual: 150.031052Hz, expected: 150Hz
+  26.1 LOAD t=25779 loop_hz=149.9 of 150 heap_free=13032 largest=7168 least_ever=12632
+  26.1 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12366
+  26.1 LOAD   modem_rx         core 1 prio  4    0.0%  stack_left 7172
+  26.1 LOAD   APM_LOAD         core 0 prio  1    1.0%  stack_left 1880
+  26.1 LOAD   IDLE0            core 0 prio  0   38.5%  stack_left 744
+  26.1 LOAD   IDLE1            core 1 prio  0    0.0%  stack_left 840
+  26.1 LOAD   APM_MAIN         core 0 prio 24   31.2%  stack_left 2664
+  26.1 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  26.1 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  26.1 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  26.1 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  26.2 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  26.2 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  26.2 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  26.2 LOAD   APM_I2C:0        core 0 prio  5    2.2%  stack_left 2848
+  26.2 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  26.2 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  26.2 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  26.2 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  26.2 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  26.2 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3352
+  26.2 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  26.2 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  31.2 LOAD t=30909 loop_hz=149.9 of 150 heap_free=13032 largest=7168 least_ever=12632
+  31.2 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12145
+  31.2 LOAD   modem_rx         core 1 prio  4  294.5%  stack_left 7172
+  31.2 LOAD   APM_LOAD         core 0 prio  1    1.0%  stack_left 1880
+  31.3 LOAD   IDLE0            core 0 prio  0   38.6%  stack_left 744
+  31.3 LOAD   IDLE1            core 1 prio  0    0.1%  stack_left 840
+  31.3 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  31.3 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  31.3 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  31.3 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  31.3 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  31.3 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  31.3 LOAD   APM_I2C:0        core 0 prio  5    2.2%  stack_left 2848
+  31.3 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  31.3 LOAD   APM_MAIN         core 0 prio 24   31.1%  stack_left 2664
+  31.3 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  31.3 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  31.3 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  31.3 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  31.3 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3048
+  31.3 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  31.3 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  31.3 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  35.9 loop_rate: actual: 149.978683Hz, expected: 150Hz
+  36.4 LOAD t=36042 loop_hz=150.0 of 150 heap_free=13032 largest=7168 least_ever=12632
+  36.4 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12318
+  36.4 LOAD   modem_rx         core 1 prio  4    0.0%  stack_left 7172
+  36.4 LOAD   APM_LOAD         core 0 prio  1    1.0%  stack_left 1880
+  36.4 LOAD   IDLE0            core 0 prio  0   39.0%  stack_left 744
+  36.4 LOAD   IDLE1            core 1 prio  0    0.0%  stack_left 840
+  36.4 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  36.4 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  36.4 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  36.4 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  36.4 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  36.4 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  36.4 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  36.4 LOAD   APM_MAIN         core 0 prio 24   30.6%  stack_left 2664
+  36.4 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  36.4 LOAD   APM_I2C:0        core 0 prio  5    2.2%  stack_left 2848
+  36.5 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  36.5 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  36.5 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  36.5 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  36.5 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3048
+  36.5 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  41.5 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  41.5 LOAD t=41174 loop_hz=150.1 of 150 heap_free=13032 largest=7168 least_ever=12632
+  41.5 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12484
+  41.5 LOAD   modem_rx         core 1 prio  4    0.0%  stack_left 7172
+  41.5 LOAD   APM_LOAD         core 0 prio  1    1.0%  stack_left 1880
+  41.5 LOAD   IDLE0            core 0 prio  0   39.1%  stack_left 744
+  41.5 LOAD   IDLE1            core 1 prio  0    0.0%  stack_left 840
+  41.5 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  41.5 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  41.5 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  41.5 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  41.5 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  41.6 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  41.6 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  41.6 LOAD   APM_MAIN         core 0 prio 24   30.6%  stack_left 2664
+  41.6 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  41.6 LOAD   APM_I2C:0        core 0 prio  5    2.2%  stack_left 2848
+  41.6 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  41.6 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  41.6 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  41.6 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3048
+  41.6 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  41.6 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  41.6 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  45.9 loop_rate: actual: 150.055237Hz, expected: 150Hz
+  46.6 LOAD t=46306 loop_hz=150.0 of 150 heap_free=13032 largest=7168 least_ever=12632
+  46.6 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12484
+  46.6 LOAD   modem_rx         core 1 prio  4    0.0%  stack_left 7172
+  46.6 LOAD   APM_LOAD         core 0 prio  1    1.0%  stack_left 1880
+  46.6 LOAD   IDLE0            core 0 prio  0   39.1%  stack_left 744
+  46.6 LOAD   IDLE1            core 1 prio  0    0.0%  stack_left 840
+  46.7 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  46.7 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  46.7 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  46.7 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  46.7 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  46.7 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  46.7 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  46.7 LOAD   APM_MAIN         core 0 prio 24   30.6%  stack_left 2664
+  46.7 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  46.7 LOAD   APM_I2C:0        core 0 prio  5    2.1%  stack_left 2848
+  46.7 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  46.7 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  46.7 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  46.7 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3048
+  46.7 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  46.7 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  46.7 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  51.7 LOAD t=51438 loop_hz=149.9 of 150 heap_free=13032 largest=7168 least_ever=12632
+  51.8 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12484
+  51.8 LOAD   modem_rx         core 1 prio  4    0.0%  stack_left 7172
+  51.8 LOAD   APM_LOAD         core 0 prio  1    1.0%  stack_left 1880
+  51.8 LOAD   IDLE0            core 0 prio  0   39.1%  stack_left 744
+  51.8 LOAD   IDLE1            core 1 prio  0    0.0%  stack_left 840
+  51.8 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  51.8 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  51.8 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  51.8 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  51.8 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  51.8 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  51.8 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  51.8 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  51.8 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  51.8 LOAD   APM_I2C:0        core 0 prio  5    2.2%  stack_left 2848
+  51.8 LOAD   APM_MAIN         core 0 prio 24   30.6%  stack_left 2664
+  51.8 LOAD   ipc0             core 0 prio 24    0.0%  stack_left 804
+  51.9 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  51.9 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  51.9 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3048
+  51.9 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  51.9 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+  55.9 loop_rate: actual: 150.023773Hz, expected: 150Hz
+  56.9 LOAD t=56571 loop_hz=149.8 of 150 heap_free=12816 largest=7168 least_ever=12632
+  56.9 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=63.2% slice=12484
+  56.9 LOAD   modem_rx         core 1 prio  4    0.0%  stack_left 7172
+  56.9 LOAD   APM_LOAD         core 0 prio  1    1.0%  stack_left 1880
+  56.9 LOAD   IDLE0            core 0 prio  0   39.1%  stack_left 744
+  56.9 LOAD   IDLE1            core 1 prio  0    0.0%  stack_left 840
+  56.9 LOAD   APM_RCOUT        core 0 prio 10    0.3%  stack_left 720
+  56.9 LOAD   APM_SPI:0        core 0 prio 24   16.5%  stack_left 2788
+  56.9 LOAD   APM_TIMER        core 0 prio 23    1.5%  stack_left 2224
+  56.9 LOAD   APM_UART         core 0 prio 23    3.7%  stack_left 1344
+  56.9 LOAD   log_io           core 0 prio  6    0.9%  stack_left 1600
+  56.9 LOAD   APM_RCIN         core 0 prio  5    0.8%  stack_left 2112
+  56.9 LOAD   SchedulerIO:APM  core 0 prio  5    2.5%  stack_left 2016
+  57.0 LOAD   APM_STORAGE      core 0 prio  4    0.9%  stack_left 764
+  57.0 LOAD   APM_I2C:0        core 0 prio  5    2.2%  stack_left 2848
+  57.0 LOAD   APM_ELRS         core 0 prio  6    0.1%  stack_left 1516
+  57.0 LOAD   APM_MAIN         core 0 prio 24   30.6%  stack_left 2664
+  57.0 LOAD   ipc1             core 1 prio 24    0.0%  stack_left 804
+  57.0 LOAD   sys_evt          core 0 prio 20    0.0%  stack_left 1972
+  57.0 LOAD   wifi             core 0 prio 23    0.0%  stack_left 1148
+  57.0 LOAD   esp_timer        core 0 prio 22    0.0%  stack_left 3048
+  57.0 LOAD   Tmr Svc          core -1 prio  1    0.0%  stack_left 1384
+
+[exited with code 0]

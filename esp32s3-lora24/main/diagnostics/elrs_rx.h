@@ -20,6 +20,7 @@
  *                                    while receiving; 3: follow a made-up transmitter
  *   ELRSLOCK                         does the oscillator settle on all 80 channels?
  *   ELRSCORES <1|2>                  with ELRSHOP: the receiver on one core, or on both
+ *   ELRSBANKS <2|3>                  sample memory: 128 or 192 KB
  *   ELRSLOAD                         how busy the receiver's core is
  *   ELRSSET <method 0..2> <guard us> how to retune, and how long after a packet */
 #define ELRS_TUNING_HZ (-100000) /* ELRS channels end in .4 MHz, ours in .5 */

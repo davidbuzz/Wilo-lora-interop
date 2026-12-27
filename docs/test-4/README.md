@@ -69,3 +69,17 @@ Cut-down ArduCopter (no EKF, compass, logging or Wi-Fi), USB power, motors not p
 - 241 KB of memory is free. The receiver's sample buffer needs 192 KB as it is now, and radio start-up needs more
 
 The first 15 s of load figures are from start-up, before the gyro is read, and do not count.
+
+## Receiver with two sample banks (`bench-two-banks.log`, development board)
+
+128 KB instead of 192 KB of sample memory: 60 s of listening without a lost sample, load unchanged at 61.5% of a core; 1013 made-up hops without a lost sample.
+
+## ArduPilot and the receiver on one chip (`bench-ardupilot-with-receiver.log`, Stamp Fly)
+
+`stampfly/elrs_receiver` is the receiver as an ESP-IDF component; hops and packets are handled on core 1. First run, 41 s with both going, no radio switched on, USB power:
+
+- receiver: 63.2% of core 1, no lost samples, no restarts
+- ArduPilot: steady 150 Hz, core 0 about 61% busy
+- free memory: 13 KB, largest piece 7 KB. That is little; stacks and network code can still be cut
+
+Not tested yet: any packet from the radio, following its hops on this board, sticks, arming, failsafe, saving parameters while the receiver runs.
