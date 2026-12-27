@@ -35,13 +35,14 @@ Commands: `tools/elrs_fly.py bind | show | out crsf|sbus | pin | forget`.
 
 ## Step 2: the whole receiver on one core (next)
 
-Today it uses both cores. Measured or estimated share of one 240 MHz core:
+Today it uses both cores. Share of one 240 MHz core:
 
 | Part | Now |
 |---|---|
-| Mix and decimate 16 to 4 MS/s | about 55% (estimated from the instruction count) |
-| Resample to 812.5 kS/s | about 40% (measured with the next line: 62%) |
-| FFTs | 20% (measured) |
+| Mix and decimate 16 to 4 MS/s | 54% (measured) |
+| Resample to 812.5 kS/s | about 40% |
+| FFTs | 20% (this and the line above: 62%, measured) |
+| Total | 116% |
 
 It also holds 192 KB of RAM for samples.
 
