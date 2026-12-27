@@ -34,4 +34,13 @@ menu "ESP-SDR transport"
             engine. Exposes finite TXRAW, TXIQ8 and TXRAMP commands over the
             existing burst serial transport.
 
+    config ESP_SDR_TX_LED_GPIO
+        int "Addressable RGB LED shown red while transmitting (-1 = none)"
+        depends on IDF_TARGET_ESP32S3
+        range -1 48
+        default 48
+        help
+            GPIO48 on ESP32-S3-DevKitM-1 and ESP32-S3-DevKitC-1 v1.0.
+            GPIO38 on ESP32-S3-DevKitC-1 v1.1.
+
 endmenu

@@ -14,7 +14,8 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 
 | | |
 |---|---|
-| ESP32-S3 firmware | Exists, passes simulation, **never been on the air** |
+| ESP32-S3 transmit | **Works on the air** at 812.5 and 1625 kHz, checked with a classic ESP32 as receiver |
+| ESP32-S3 receive | Passes simulation, not yet tested on the air |
 | SX1280 compatibility | Matches on paper and in simulation, **untested against a real chip** |
 | Speed check on a real ESP32-S3 | Passed at both SX1280 bandwidths; 1625 kHz receive has only 10% to spare |
 | Real LoRa chip to test against | RadioMaster XR4 (LR1121) available, needs a test firmware |
@@ -87,6 +88,29 @@ signal and serial traffic may cost more. Watch `adc_overruns` and `bb_overruns` 
   The CP2102N port at 921600 baud worked: 129 s, verified against the chip. **[here]**
 - Use native USB for the terminal. The firmware's README says the UART route needs 2000000 baud and is untested. **[source]**
 
+### First on-air transmit test, 2026-12-28 **[here]**
+
+The classic ESP32 recorded 1 ms slices while the S3 repeated one message at its lowest power (`/backoff 80`).
+Each slice was compared with the signal the firmware should send.
+
+| Recording | Matched | Typical match | Best match with nothing sent |
+|---|---|---|---|
+| 812.5 kHz, fixed gain | 99 of 100 | 99.7% | - |
+| 812.5 kHz, with the transmit LED code | 25 of 25 | 99.8% | - |
+| 812.5 kHz, automatic gain, coarser analysis | 40 of 40 | 86.9% | 0.9% |
+
+- 1625 kHz was also matched on the air, up to 94%; many slices fell between the shorter messages.
+- A different text matched only 32% where the sent text matched 91%.
+- The two boards' carriers were within 2 kHz.
+- A whole message has not been decoded from slices. This says nothing yet about S3 receive or a real Semtech chip.
+
+### Transmit LED
+
+The S3's RGB LED lights while a LoRa frame is on the air (`main/diagnostics/tx_led.h`). It is GPIO 48 on the
+ESP32-S3-DevKitM-1; change `ESP_SDR_TX_LED_GPIO` for other boards. This board's LED takes red first, not green first.
+**The prebuilt images in `esp32s3-lora24/firmware/` are older and do not have it**, and `tools/firmware.py verify`
+reports the changed source files. Build from source with ESP-IDF at the commit above.
+
 ### Next tests
 
 1. Speed check on one board. Done.
@@ -109,6 +133,20 @@ A working ESP32 pair does not prove SX1280 compatibility: both ends could share 
 
 The gaps are the main problem. At SF7 and 812.5 kHz our shortest frame (2 bytes) lasts about 5.4 ms and a 20-byte frame
 about 9.3 ms, so no whole frame fits in one capture **[calc]**. It could detect that LoRa is present, but not read it.
+
+### Our classic ESP32 as a LoRa listener
+
+Board: ESP32-D0WDQ6, 4 MB, MAC `3c:61:05:11:c4:30`, blue LED on GPIO 2. **[here]**
+
+- `firmware-esp-sdr-classic/`: official ESP-SDR images, plus a copy patched to 921600 baud by
+  `tools/patch_listener_baud.py`. The board's old CP2102 USB chip cannot reach ESP-SDR's 2 Mbaud. **[here]**
+- `classic-listener/`: a change to ESP-SDR commit `18edfec1d3ca0477a99aaf9c7a4158bb55ee7b0b` that detects LoRa on the
+  chip and lights the blue LED, with no PC. Apply `esp-sdr.patch` and copy the two headers to `main/targets/esp32/`.
+  On saved recordings it detected 96% or more of slices with the S3 sending and none without. **Not yet run on the board.**
+- `tools/listen.py` records and analyses, `tools/stitch.py` tries to rebuild a message, `tools/rx_led.py` is the slower
+  PC-driven LED, and `tools/send_loop.py` makes the S3 send once a second.
+
+The LED means "LoRa heard on this channel", from any sender. It does not mean a message was read.
 
 Our prebuilt firmware is for the ESP32-S3 only and will not run on it. Other ways a classic ESP32 is useful:
 
