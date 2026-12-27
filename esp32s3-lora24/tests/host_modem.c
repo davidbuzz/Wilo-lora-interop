@@ -1,12 +1,14 @@
 /* Host build of the firmware's transmitter and receiver. GPL-3.0-or-later.
  *   host_modem tx <khz> <cr> <invert> <hexpayload>   -> int16 I/Q at 40 MS/s on stdout
  *   host_modem rx <khz> <invert>                     <- raw ADC words (uint32) at 16 MS/s on stdin
+ *   host_modem elrs 812 <invert> <bytes>             <- the same words, ExpressLRS packets
  * The rx path includes the radio's conjugated I/Q order, as on the board. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "lora_rx.h"
 #include "lora_wave.h"
+#include "elrs_codec.h"
 /* The board hands over 32 samples at a time. */
 static void collect(const modem_iq_t *in,unsigned count){
     static modem_iq_t held[32];static unsigned used;
@@ -15,6 +17,14 @@ static void collect(const modem_iq_t *in,unsigned count){
 static void emit(const uint8_t *p,const lora7_header_t *h,const lora_rx_info_t *info){
     printf("PACKET cr=%u crc=%u quality=%u cfo=%d hex=",h->cr,h->crc,info->quality,(int)info->cfo);
     for(unsigned k=0;k<h->length;k++)printf("%02x",p[k]);
+    putchar('\n');
+}
+static unsigned elrs_bytes;
+static void emit_elrs(const uint8_t *symbols,const lora7_header_t *h,const lora_rx_info_t *info){
+    uint8_t p[13];unsigned wrong=elrs_decode(symbols,elrs_bytes,p);
+    if(h->length!=elrs_symbols(elrs_bytes))return;
+    printf("ELRS wrong=%u quality=%u cfo=%d hex=",wrong,info->quality,(int)info->cfo);
+    for(unsigned k=0;k<elrs_bytes;k++)printf("%02x",p[k]);
     putchar('\n');
 }
 int main(int argc,char **argv){
@@ -37,11 +47,12 @@ int main(int argc,char **argv){
         }
         return 0;
     }
-    if(!strcmp(argv[1],"rx")){
+    if(!strcmp(argv[1],"rx") || (!strcmp(argv[1],"elrs") && argc==5)){
         static uint32_t words[16384];size_t n;
         lora_phy.invert=atoi(argv[3]);
         modem_dsp_init();modem_decoder_start(1,NULL,NULL);
-        lora_rx_start(emit);modem_native_sink(collect);
+        if(argc==5){elrs_bytes=atoi(argv[4]);lora_rx_start(emit_elrs);lora_rx_fixed(elrs_symbols(elrs_bytes),lora_phy.invert?100000:-100000);}
+        else lora_rx_start(emit);modem_native_sink(collect);
         while((n=fread(words,4,16384,stdin)))modem_decoder_native(words,0,n,1,true);
         lora_rx_stats_t s=lora_rx_stats();
         printf("STATS syncs=%u headers=%u packets=%u header_fail=%u crc_fail=%u\n",s.syncs,s.headers,s.packets,s.header_fail,s.crc_fail);

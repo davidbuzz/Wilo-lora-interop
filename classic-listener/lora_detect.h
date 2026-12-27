@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #pragma once
 /* Is there an SF7, 812.5 kHz LoRa chirp in 4096 raw ADC words taken at 16 MS/s?
- * The carrier sits 2.5 MHz above the receiver's frequency. Removing an up-chirp
+ * The carrier sits 2.5 MHz above the receiver's frequency. Removing the chirp
  * turns LoRa into a few steady tones, so most of the energy lands in a few FFT
- * bins. Noise and Wi-Fi stay spread out. */
+ * bins. Noise and Wi-Fi stay spread out. Up- and down-chirps are both tried,
+ * because ExpressLRS uses inverted I/Q for half of all binding IDs. */
 #include <math.h>
 #include <stdint.h>
 #define DETECT_WORDS 4096u
@@ -16,9 +17,8 @@ static void detect_init(void){
     for(unsigned k=0;k<DETECT_N;k++){double t=k/2e6,p=-pi*bw*bw/128*t*t;detect_chirp[k][0]=cos(p);detect_chirp[k][1]=sin(p);}
     for(unsigned k=0;k<DETECT_N/2;k++){double p=-2*pi*k/DETECT_N;detect_turn[k][0]=cos(p);detect_turn[k][1]=sin(p);}
 }
-/* Share of the energy in the strongest bins, 0..1. About 0.15 for noise. */
-static float detect_share(const uint32_t *words){
-    static float x[DETECT_N][2],power[DETECT_N];
+static float detect_base[DETECT_N][2]; /* 2 MS/s around the carrier */
+static void detect_filter(const uint32_t *words){
     int si=0,sq=0;
     for(unsigned k=0;k<DETECT_WORDS;k++){si+=(int32_t)(words[k]<<22)>>22;sq+=(int32_t)(words[k]<<12)>>22;}
     const float mi=si/(float)DETECT_WORDS,mq=sq/(float)DETECT_WORDS;
@@ -35,9 +35,15 @@ static float detect_share(const uint32_t *words){
         }
         float a=older[0]+now[0],b=older[1]+now[1];
         older[0]=next[0];older[1]=next[1];
-        const float *c=detect_chirp[n];
+        detect_base[n][0]=a;detect_base[n][1]=b;
+    }
+}
+static float detect_direction(float sign){
+    static float x[DETECT_N][2],power[DETECT_N];
+    for(unsigned n=0;n<DETECT_N;n++){
+        const float a=detect_base[n][0],b=detect_base[n][1],c=detect_chirp[n][0],d=sign*detect_chirp[n][1];
         unsigned r=0;for(unsigned bit=1,v=n;bit<DETECT_N;bit<<=1,v>>=1)r=r<<1|(v&1);
-        x[r][0]=a*c[0]-b*c[1];x[r][1]=a*c[1]+b*c[0];
+        x[r][0]=a*c-b*d;x[r][1]=a*d+b*c;
     }
     for(unsigned half=1;half<DETECT_N;half<<=1)
         for(unsigned at=0;at<DETECT_N;at+=2*half)
@@ -54,4 +60,10 @@ static float detect_share(const uint32_t *words){
         top+=power[best];power[best]=0;
     }
     return top/total;
+}
+/* Share of the energy in the strongest bins, 0..1. About 0.15 for noise. */
+static float detect_share(const uint32_t *words){
+    detect_filter(words);
+    float up=detect_direction(1),down=detect_direction(-1);
+    return up>down?up:down;
 }

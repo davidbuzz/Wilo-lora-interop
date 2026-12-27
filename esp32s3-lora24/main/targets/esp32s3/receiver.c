@@ -743,6 +743,7 @@ void app_main(void) {
     int64_t lease_deadline=0;
     for(;;) {
         modem_poll();
+        elrs_poll();
         beacon_poll();
         if(esp_timer_get_time()>=lease_deadline)owner=-1;
         int status=burst_serial_poll_line(line,sizeof(line));

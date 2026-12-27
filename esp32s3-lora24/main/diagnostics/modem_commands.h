@@ -109,12 +109,16 @@ static void lora_application_packet(const uint8_t *p,unsigned length){
         modem_emit(&lora_assembly.message,NULL);lora_messages++;lora_assembly.valid=false;
     }
 }
+static void elrs_frame(const uint8_t *,unsigned,const lora_rx_info_t *);
+static unsigned elrs_running(void);
+static void elrs_stopped(void);
 static void modem_poll(void) {
     modem_message_t event;
     while(modem_ring_event(&event))modem_emit(&event,NULL);
     __asm__ volatile("memw" ::: "memory");
     while(lora_head!=lora_tail){
         unsigned at=lora_tail&7,n=lora_events[at].header.length;char h[600];const char hex[]="0123456789abcdef";
+        if(elrs_running()){elrs_frame(lora_events[at].payload,n,&lora_events[at].info);goto consumed;}
         if(lora_raw && terminal_active){terminal_emit_raw(lora_events[at].payload,n,&lora_events[at].header,&lora_events[at].info);goto consumed;}
         /* Framed packets rely on the payload CRC. */
         if(lora_application && !lora_events[at].header.crc){lora_app_fail++;goto consumed;}
@@ -158,7 +162,7 @@ static bool modem_idle(void) {
         modem_health_active=false;
     }
     modem_ring_decoder_sink(NULL);modem_ring_decoder_reset(NULL);
-    rx_ready=false;prepare_rx();return true;
+    elrs_stopped();rx_ready=false;prepare_rx();return true;
 }
 static bool modem_send_text(const uint8_t *text,unsigned length,unsigned destination) {
     unsigned fragments=(length+MODEM_FRAGMENT-1)/MODEM_FRAGMENT;uint16_t sequence=++modem_sequence;
@@ -224,6 +228,7 @@ static void modem_dac_pulse(unsigned clock,unsigned mode,unsigned hold_ms,unsign
 #include "dac_feed.h"
 #include "lora_tx.h"
 #include "bb_capture.h"
+#include "elrs_rx.h"
 static bool modem_listen(void){
     prepare_rx();s_loaded_words=0;
     if(modem_lora){
@@ -292,7 +297,7 @@ static bool lora_settings(unsigned khz,unsigned channel,unsigned sync,unsigned i
 }
 static bool modem_command(char *line) {
     unsigned n,destination,crc,rate,units,inversion,node,peer;int mix;char extra;
-    if(!strncmp(line,"MODEM",5) || !strncmp(line,"LORA",4) || !strncmp(line,"RINGCAP",7) || !strncmp(line,"DAC",3)) {
+    if(!strncmp(line,"MODEM",5) || !strncmp(line,"LORA",4) || !strncmp(line,"RINGCAP",7) || !strncmp(line,"DAC",3) || !strncmp(line,"ELRS",4)) {
         if(!modem_ready){reply("ERR modem_init\n");return true;}
     } else return false;
     if(!strcmp(line,"LORARXON")){
@@ -300,6 +305,13 @@ static bool modem_command(char *line) {
         lora_rx_start(lora_queue);lora_drops=0;lora_application=false;
         modem_ring_decoder_sink(lora_rx_block);modem_ring_decoder_reset(lora_rx_discontinuity);
         if(modem_ring_start(modem_node,1,true)){modem_health_active=true;modem_health.sessions++;reply("OK\n");}else reply("ERR lora_rx_start\n");
+    }else if(sscanf(line,"ELRSON %u %u %u %c",&n,&inversion,&units,&extra)==3 &&
+            n>=S3_FREQ_MIN && n<=S3_FREQ_MAX && inversion<=2 && (units==8 || units==13)){
+        if(!modem_idle())return true;
+        frequency_mhz=n;rx_ready=false;prepare_rx();lora_drops=0;
+        (void)lora_phy_bandwidth(812);lora_phy.sync=0x12;lora_phy.invert=inversion==1;
+        elrs.bytes=units;elrs.automatic=inversion==2;
+        reply(elrs_listen()?"OK\n":"ERR elrs_start\n");
     }else if(!strcmp(line,"LORABENCH")){
         if(!modem_idle())return true;
         modem_iq_t zeros[32] __attribute__((aligned(16)))={0};lora_rx_start(NULL);

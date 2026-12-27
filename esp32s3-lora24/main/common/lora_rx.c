@@ -48,6 +48,10 @@ static struct {
     lora_packet_fn emit;
     lora_rx_stats_t stats;
 } rx;
+/* Headerless frames: this many symbols follow the sync word and go to emit as
+ * they are. 0 means normal frames with a header. */
+static unsigned fixed_symbols;
+static int32_t fixed_offset;            /* Hz of the CFO that is a known tuning difference */
 HOT static int signed_bin(unsigned b){return (int)((b+N/2)&MASK)-(int)(N/2);}
 HOT static int32_t wrap_q8(int32_t v){return (int32_t)((uint32_t)(v+(int32_t)(N*128u))&(N*256u-1u))-(int32_t)(N*128u);}
 HOT static bool near(unsigned a,unsigned b,int limit){int d=signed_bin(a-b);return d>=-limit && d<=limit;}
@@ -141,6 +145,13 @@ HOT static int apply_offset(void){
     return whole;
 }
 HOT static void finish(void){
+    if(fixed_symbols){
+        rx.stats.packets++;
+        lora7_header_t header={0};header.length=rx.symbol_count;
+        lora_rx_info_t info={(uint16_t)(rx.quality_sum/rx.symbol_count),rx.stats.cfo};
+        if(rx.emit)rx.emit(rx.symbols,&header,&info);
+        search();return;
+    }
     if(lora7_decode(rx.symbols,rx.symbol_count,rx.payload,sizeof(rx.payload),&rx.header)){
         rx.stats.packets++;
         lora_rx_info_t info={(uint16_t)(rx.quality_sum/rx.symbol_count),rx.stats.cfo};
@@ -160,7 +171,8 @@ HOT static void payload_symbol(void){
     rx.quality_sum+=quality;
     rx.symbols[rx.symbol_count++]=(bin-(unsigned)whole)&MASK;
     rx.next_fft=rx.end+N;
-    if(rx.symbol_count==8){
+    if(fixed_symbols)rx.expected=fixed_symbols;
+    else if(rx.symbol_count==8){
         /* Header symbols only use every fourth bin: round to the nearest. */
         for(unsigned j=0;j<8;j++)rx.symbols[j]=((((rx.symbols[j]+1u)&MASK)>>2<<2)+1u)&MASK;
         if(!lora7_header(rx.symbols,8,&rx.header)){rx.stats.header_fail++;search();return;}
@@ -218,7 +230,7 @@ HOT static void tick(void){
     /* Both radios derive carrier and symbol rate from one crystal, so the
      * carrier offset also gives the symbol clock error. Q16 resampler units
      * per symbol. */
-    rx.drift=(int32_t)((int64_t)rx.stats.cfo*(int32_t)(N<<rx.shift)*65536/(int64_t)LORA_CARRIER_NOMINAL);
+    rx.drift=(int32_t)((int64_t)(rx.stats.cfo-fixed_offset)*(int32_t)(N<<rx.shift)*65536/(int64_t)LORA_CARRIER_NOMINAL);
     rx.drifted=0;
     rx.next_fft=rx.sync2_start+(unsigned)whole+416u+N;
     rx.quality_sum=0;rx.symbol_count=rx.expected=0;rx.applied=100000;rx.state=PAYLOAD;
@@ -228,7 +240,8 @@ static void configure(void){
     rx.invert=lora_phy.invert;rx.sync1=(lora_phy.sync>>4)*8u;rx.sync2=(lora_phy.sync&15u)*8u;
     rx.next_fft=N;
 }
-void lora_rx_start(lora_packet_fn emit){init();lora7_init();memset(&rx,0,sizeof(rx));rx.emit=emit;configure();}
+void lora_rx_start(lora_packet_fn emit){init();lora7_init();memset(&rx,0,sizeof(rx));rx.emit=emit;fixed_symbols=0;fixed_offset=0;configure();}
+void lora_rx_fixed(unsigned symbols,int32_t offset){fixed_symbols=symbols;fixed_offset=offset;}
 HOT void lora_rx_discontinuity(void){
     lora_packet_fn emit=rx.emit;lora_rx_stats_t stats=rx.stats;
     memset(&rx,0,sizeof(rx));rx.emit=emit;rx.stats=stats;rx.stats.discontinuities++;configure();
