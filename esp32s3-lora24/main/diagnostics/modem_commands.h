@@ -109,7 +109,8 @@ static void lora_application_packet(const uint8_t *p,unsigned length){
         modem_emit(&lora_assembly.message,NULL);lora_messages++;lora_assembly.valid=false;
     }
 }
-static void elrs_frame(const uint8_t *,unsigned,const lora_rx_info_t *);
+static void elrs_frame(const uint8_t *,unsigned,uint32_t,const lora_rx_info_t *);
+static uint32_t elrs_ended[8]; /* sample count at the end of lora_events[] */
 static unsigned elrs_running(void);
 static void elrs_stopped(void);
 static void modem_poll(void) {
@@ -118,7 +119,7 @@ static void modem_poll(void) {
     __asm__ volatile("memw" ::: "memory");
     while(lora_head!=lora_tail){
         unsigned at=lora_tail&7,n=lora_events[at].header.length;char h[600];const char hex[]="0123456789abcdef";
-        if(elrs_running()){elrs_frame(lora_events[at].payload,n,&lora_events[at].info);goto consumed;}
+        if(elrs_running()){elrs_frame(lora_events[at].payload,n,elrs_ended[at],&lora_events[at].info);goto consumed;}
         if(lora_raw && terminal_active){terminal_emit_raw(lora_events[at].payload,n,&lora_events[at].header,&lora_events[at].info);goto consumed;}
         /* Framed packets rely on the payload CRC. */
         if(lora_application && !lora_events[at].header.crc){lora_app_fail++;goto consumed;}
@@ -312,6 +313,18 @@ static bool modem_command(char *line) {
         (void)lora_phy_bandwidth(812);lora_phy.sync=0x12;lora_phy.invert=inversion==1;
         elrs.bytes=units;elrs.automatic=inversion==2;
         reply(elrs_listen()?"OK\n":"ERR elrs_start\n");
+    }else if(sscanf(line,"ELRSHOP %u %u %c",&inversion,&units,&extra)==2 && inversion<=2 && (units==8 || units==13)){
+        if(!modem_idle())return true;
+        frequency_mhz=ELRS_LO_FIRST+ELRS_SYNC_CHANNEL;rx_ready=false;prepare_rx();lora_drops=0;
+        (void)lora_phy_bandwidth(812);lora_phy.sync=0x12;lora_phy.invert=inversion==1;
+        elrs.bytes=units;elrs.automatic=inversion==2;elrs.hop=true;
+        bool ok=elrs_listen();if(!ok)elrs.hop=false;
+        reply(ok?"OK\n":"ERR elrs_start\n");
+    }else if(sscanf(line,"ELRSTUNE %u %u %c",&n,&units,&extra)==2 && n<=3 && units>=1 && units<=1000){
+        elrs_tune_test(n,units);
+    }else if(!strcmp(line,"ELRSLOCK")){elrs_lock_test();
+    }else if(sscanf(line,"ELRSSET %u %u %c",&n,&units,&extra)==2 && n<=2 && units<=3000){
+        elrs_method=n;elrs_guard=units;reply("OK\n");
     }else if(!strcmp(line,"LORABENCH")){
         if(!modem_idle())return true;
         modem_iq_t zeros[32] __attribute__((aligned(16)))={0};lora_rx_start(NULL);

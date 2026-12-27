@@ -1,30 +1,240 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #pragma once
 #include "elrs_codec.h"
+#include "elrs_link.h"
 /* Listen on one channel for ExpressLRS SF7 packets.
  *   ELRSON <lo MHz> <invert 0|1|2> <bytes 8|13>
  * The channel is 2.5 MHz above the LO. invert 2 tries standard and inverted I/Q
  * in turn until a packet arrives. Any command that needs the radio, such as
  * MODEMOFF, ends it. Each frame gives one line:
  *   ELRSRX <ms> <invert> <cfo Hz> <quality> <wrong bits> <bytes hex> <symbols hex>
- * Frames are not checked here: a true packet has few wrong bits. */
+ * Frames are not checked here: a true packet has few wrong bits.
+ *
+ *   ELRSHOP <invert 0|1|2> <bytes 8|13>
+ * The same, but find the transmitter and follow its hops (elrs_link.h). Lines:
+ *   ELRSHOPRX <ms> <state> <counter> <MHz of the channel we were on> <cfo Hz> <quality> <wrong bits> <timing error us> <bytes hex>
+ *   ELRSLINK <ms> <state> <binding-ID bytes 2..5> <packets sent> <received> <scores of the hop order search, 2> <longest retune us> <latest retune us>
+ * The second comes once a second. Only packets with a correct checksum are shown.
+ *
+ *   ELRSTUNE <test 0..3> <count>     0 to 2: time that many retunes by that method
+ *                                    while receiving; 3: follow a made-up transmitter
+ *   ELRSLOCK                         does the oscillator settle on all 80 channels?
+ *   ELRSSET <method 0..2> <guard us> how to retune, and how long after a packet */
 #define ELRS_TUNING_HZ (-100000) /* ELRS channels end in .4 MHz, ours in .5 */
 #define ELRS_TRY_US 5000000
 #define ELRS_WRONG_MAX 3u
-static struct {unsigned bytes;bool automatic;int64_t change_at;} elrs;
+static unsigned elrs_method=2,elrs_guard=40; /* retune this many us after a packet ends */
+static struct {unsigned bytes;bool automatic,hop,reset;int64_t change_at;} elrs;
+static elrs_link_t elrs_link;
+static portMUX_TYPE elrs_lock=portMUX_INITIALIZER_UNLOCKED;
+static esp_timer_handle_t elrs_timer;
+/* The receiver's sample count is its clock: 4 samples are 1 us, on the same
+ * crystal as esp_timer. Samples arrive in batches, so the smallest difference
+ * seen is the true one plus a fixed short delay. */
+static volatile uint32_t elrs_samples;
+static volatile int32_t elrs_lag;
+static int64_t elrs_epoch;
+static unsigned elrs_mhz,elrs_hops,elrs_tune_max,elrs_late_max;
+static uint32_t elrs_report_count,elrs_report_got;static int64_t elrs_report_at;
+IRAM_ATTR static void elrs_block(const modem_iq_t *in,unsigned n){
+    static unsigned turn;
+    uint32_t s=elrs_samples+n;elrs_samples=s;
+    lora_rx_block(in,n);
+    if(!(++turn&7u)){
+        /* 32-bit sample counts wrap after 18 minutes; compare modulo that. */
+        int32_t lag=(int32_t)((uint32_t)(esp_timer_get_time()-elrs_epoch)*4u-s);
+        if(lag<elrs_lag)elrs_lag=lag;
+    }
+}
+static void elrs_gap(void){lora_rx_discontinuity();elrs.reset=true;}
+static void elrs_queue(const uint8_t *p,const lora7_header_t *h,const lora_rx_info_t *info){
+    elrs_ended[lora_head&7]=elrs_samples;lora_queue(p,h,info);
+}
+/* Microseconds on the sample clock: now, and for a recent sample count. */
+static int64_t elrs_now(void){return esp_timer_get_time()-elrs_epoch-elrs_lag/4;}
+static int64_t elrs_when(uint32_t samples){
+    int64_t now=elrs_now();
+    return now-(int32_t)((uint32_t)now*4u-samples)/4;
+}
+/* The vendor's retune calibrates the oscillator each time: 0.6 ms, sometimes 2.
+ * That starves the decoder. Its result is one capacitor setting per frequency,
+ * so do it once for all channels and afterwards only load what it found. This is
+ * what set_rfpll_freq in libphy does, without the calibration. */
+extern void rfpll_set_freq(unsigned mhz,unsigned reference,int offset,uint8_t *divider);
+extern void write_rfpll_sdm(const uint8_t *divider);
+extern void ram_write_pll_cap(unsigned);
+#define ELRS_LO_FIRST 2398u
+static struct {uint8_t divider[4];uint16_t cap;} elrs_pll[ELRS_CHANNELS];
+static void elrs_calibrate(void){
+    for(unsigned k=0;k<ELRS_CHANNELS;k++){
+        rfpll_set_freq(ELRS_LO_FIRST+k,0,0,elrs_pll[k].divider);
+        set_rf_freq_offset(0,ELRS_LO_FIRST+k,0);
+        elrs_pll[k].cap=(rom_chip_i2c_readReg(98,1,1)&255u)|(rom_chip_i2c_readReg(98,1,2)>>4&1u)<<8;
+    }
+}
+static void elrs_load(unsigned k,int error){write_rfpll_sdm(elrs_pll[k].divider);ram_write_pll_cap((elrs_pll[k].cap+error)&511u);}
+/* 0: the oscillator's control voltage is in range. libphy checks the same bits. */
+static unsigned elrs_unlocked(void){return rom_chip_i2c_readReg(98,1,12)>>2&3u;}
+/* 0: all of set_chanfreq. 1: frequency only. 2: load the saved calibration. */
+static void elrs_tune(unsigned mhz,unsigned method){
+    if(method==2)elrs_load(mhz-ELRS_LO_FIRST,0);
+    else if(method)set_rf_freq_offset(0,mhz,0);
+    else s3_tune(mhz);
+}
+static void elrs_hop(void *unused){
+    (void)unused;
+    if(!elrs.hop)return;
+    int64_t change,begin=elrs_now();
+    portENTER_CRITICAL(&elrs_lock);
+    unsigned mhz=ELRS_LO_FIRST+elrs_link_channel(&elrs_link,begin,elrs_guard,&change);
+    portEXIT_CRITICAL(&elrs_lock);
+    if(mhz!=elrs_mhz){
+        elrs_tune(mhz,elrs_method);elrs_mhz=mhz;elrs_hops++;
+        unsigned took=(unsigned)(elrs_now()-begin);if(took>elrs_tune_max)elrs_tune_max=took;
+    }
+    int64_t wait=change-elrs_now();
+    if(wait<0 && (unsigned)-wait>elrs_late_max)elrs_late_max=(unsigned)-wait;
+    (void)esp_timer_start_once(elrs_timer,wait<50?50:wait>50000?50000:wait);
+}
 static unsigned elrs_running(void){return elrs.bytes;}
-static void elrs_stopped(void){elrs.bytes=0;}
+/* While hopping along and hearing packets: red, green, blue, pause. */
+#define ELRS_LED_STEP_US 250000
+static unsigned elrs_led_shown;
+static void elrs_led(unsigned step){ /* 1 red, 2 green, 3 blue, 0 off */
+    if(step==elrs_led_shown)return;
+    elrs_led_shown=step;led_colour(step==1,step==2,step==3);
+}
+static void elrs_stopped(void){
+    elrs_led(0);
+    if(elrs.hop){
+        elrs.hop=false;(void)esp_timer_stop(elrs_timer);
+        vTaskDelay(2); /* a hop in progress ends, and sees hop=false */
+        (void)esp_timer_stop(elrs_timer);
+    }
+    elrs.bytes=0;
+}
 static bool elrs_listen(void){
-    lora_rx_start(lora_queue);lora_rx_fixed(elrs_symbols(elrs.bytes),lora_phy.invert?-ELRS_TUNING_HZ:ELRS_TUNING_HZ);
+    const bool hop=elrs.hop;
+    lora_rx_start(hop?elrs_queue:lora_queue);lora_rx_fixed(elrs_symbols(elrs.bytes),lora_phy.invert?-ELRS_TUNING_HZ:ELRS_TUNING_HZ);
     lora_application=false;
-    modem_ring_decoder_sink(lora_rx_block);modem_ring_decoder_reset(lora_rx_discontinuity);
+    if(hop){
+        elrs_calibrate();set_rf_freq_offset(0,frequency_mhz,0);
+        elrs_epoch=esp_timer_get_time();elrs_samples=0;elrs_lag=INT32_MAX;elrs.reset=false;
+        elrs_mhz=frequency_mhz;elrs_tune_max=elrs_late_max=0;elrs_report_at=0;elrs_link_start(&elrs_link,elrs.bytes);
+    }
+    modem_ring_decoder_sink(hop?elrs_block:lora_rx_block);modem_ring_decoder_reset(hop?elrs_gap:lora_rx_discontinuity);
     elrs.change_at=esp_timer_get_time()+ELRS_TRY_US;
     if(!modem_ring_start(modem_node,1,true)){elrs.bytes=0;return false;}
-    modem_health_active=true;modem_health.sessions++;return true;
+    modem_health_active=true;modem_health.sessions++;
+    if(hop && !elrs_timer){
+        const esp_timer_create_args_t args={.callback=elrs_hop,.name="elrs_hop"};
+        if(esp_timer_create(&args,&elrs_timer)!=ESP_OK){(void)modem_ring_stop();elrs.bytes=0;elrs.hop=false;return false;}
+    }
+    if(hop)(void)esp_timer_start_once(elrs_timer,20000);
+    return true;
 }
-static void elrs_frame(const uint8_t *symbols,unsigned count,const lora_rx_info_t *info){
+static void elrs_hop_frame(const uint8_t *p,unsigned wrong,uint32_t samples,const lora_rx_info_t *info){
+    if(wrong>ELRS_WRONG_MAX || elrs.reset)return;
+    int64_t at=elrs_when(samples);
+    /* Keep the hop order search out of the locked part: it takes milliseconds.
+     * Only this task changes the link, so working on a copy is safe. */
+    static elrs_link_t next;next=elrs_link;
+    int32_t error=(int32_t)((at-next.end)%(int32_t)next.period);
+    if(error>(int32_t)next.period/2)error-=next.period;
+    bool good=elrs_link_packet(&next,p,at);
+    if(!good)return;
+    unsigned mhz=elrs_mhz;bool begin=next.state==ELRS_TRACK && elrs_link.state!=ELRS_TRACK;
+    portENTER_CRITICAL(&elrs_lock);elrs_link=next;portEXIT_CRITICAL(&elrs_lock);
+    elrs.automatic=false;
+    if(begin){elrs_report_at=0;}
+    char h[200];unsigned used=snprintf(h,sizeof(h),"ELRSHOPRX %" PRIu32 " %u %u %u.4 %" PRId32 " %u %u %" PRId32 " ",
+        (uint32_t)(esp_timer_get_time()/1000),next.state,(unsigned)(next.count&255u),mhz+2u,info->cfo,info->quality,wrong,error);
+    for(unsigned j=0;j<elrs.bytes;j++)used+=snprintf(h+used,sizeof(h)-used,"%02x",p[j]);
+    snprintf(h+used,sizeof(h)-used,"\n");reply(h);
+}
+static void elrs_hop_poll(void){
+    if(elrs.reset){ /* samples were lost, so the sample clock is off: start over */
+        elrs.reset=false;elrs_lag=INT32_MAX;
+        portENTER_CRITICAL(&elrs_lock);elrs_link.state=ELRS_SEARCH;portEXIT_CRITICAL(&elrs_lock);
+        reply("ELRSGAP\n");
+    }
+    int64_t now=elrs_now();
+    portENTER_CRITICAL(&elrs_lock);bool lost=elrs_link_check(&elrs_link,now);portEXIT_CRITICAL(&elrs_lock);
+    if(lost)reply("ELRSLOST\n");
+    unsigned step=(unsigned)(now/ELRS_LED_STEP_US%5); /* the last two steps are the pause */
+    elrs_led(elrs_link.state==ELRS_TRACK && now-elrs_link.good<300000 && step<3?step+1:0);
+    if(elrs_report_at && now<elrs_report_at)return;
+    /* Packets sent so far, by the link's clock. */
+    const elrs_link_t *l=&elrs_link;
+    uint32_t count=l->count+(uint32_t)((now-l->end)/(int32_t)l->period),got=l->track_got;
+    bool track=l->state==ELRS_TRACK;
+    if(!elrs_report_at){elrs_report_count=count;elrs_report_got=got;}
+    char h[160];snprintf(h,sizeof(h),"ELRSLINK %" PRIu32 " %u %02x%02x%02x%02x %u %u %u %u %u %u\n",(uint32_t)(esp_timer_get_time()/1000),l->state,
+        l->uid[0],l->uid[1],l->uid[2],l->uid[3],track?(unsigned)(count-elrs_report_count):0u,track?(unsigned)(got-elrs_report_got):l->heard_total,
+        (unsigned)l->best,(unsigned)l->second,elrs_tune_max,elrs_late_max);reply(h);
+    elrs_report_count=count;elrs_report_got=got;elrs_report_at=now+1000000;elrs_tune_max=elrs_late_max=0;
+}
+/* The ring runs, so this also shows whether retuning disturbs reception. */
+static void elrs_follow_test(unsigned count){
+    if(!modem_idle())return;
+    frequency_mhz=ELRS_LO_FIRST+ELRS_SYNC_CHANNEL;rx_ready=false;prepare_rx();
+    elrs.bytes=8;elrs.automatic=false;elrs.hop=true;elrs_hops=0;
+    if(!elrs_listen()){elrs.hop=false;reply("ERR elrs_tune\n");return;}
+    vTaskDelay(15); /* the sample clock settles */
+    int64_t now=elrs_now();
+    portENTER_CRITICAL(&elrs_lock);
+    elrs_link.uid[0]=1;elrs_link.uid[3]=2;elrs_order(elrs_link.uid,elrs_link.order);
+    elrs_link.count=256;elrs_link.end=elrs_link.good=now;elrs_link_state(&elrs_link,ELRS_TRACK);
+    portEXIT_CRITICAL(&elrs_lock);
+    vTaskDelay(count*27);
+    unsigned most=elrs_tune_max,late=elrs_late_max,hops=elrs_hops;
+    bool stopped=modem_idle();
+    modem_ring_stats_t r=modem_ring_stats();char h[200];
+    snprintf(h,sizeof(h),"ELRSTUNE follow method=%u hops=%u most_us=%u late_us=%u adc_overruns=%" PRIu32 " bb_overruns=%" PRIu32 " status=%" PRIu32 " depth=%" PRIu32 " stopped=%u\n",
+        elrs_method,hops,most,late,r.overruns,r.bb_overruns,r.status,r.bb_depth_max,stopped);reply(h);
+}
+/* Retunes in a scattered order. The second line, with a wrong capacitor value,
+ * shows that the check can fail. */
+static void elrs_lock_test(void){
+    if(!modem_idle())return;
+    elrs_calibrate();char h[160];unsigned low=511,high=0;
+    for(unsigned k=0;k<ELRS_CHANNELS;k++){if(elrs_pll[k].cap<low)low=elrs_pll[k].cap;if(elrs_pll[k].cap>high)high=elrs_pll[k].cap;}
+    for(int error=0;error<=40;error+=20){
+        unsigned bad[2]={0},most=0;
+        for(unsigned n=0;n<400;n++){
+            int64_t begin=esp_timer_get_time();elrs_load(n*37u%ELRS_CHANNELS,error);
+            unsigned took=(unsigned)(esp_timer_get_time()-begin);if(took>most)most=took;
+            esp_rom_delay_us(20);bad[0]+=elrs_unlocked()!=0;
+            esp_rom_delay_us(80);bad[1]+=elrs_unlocked()!=0;
+        }
+        snprintf(h,sizeof(h),"ELRSLOCK cap_error=%d retunes=400 out_of_range_20us=%u out_of_range_100us=%u most_us=%u caps=%u..%u\n",error,bad[0],bad[1],most,low,high);reply(h);
+    }
+    rx_ready=false;prepare_rx();reply("OK\n");
+}
+static void elrs_tune_test(unsigned method,unsigned count){
+    if(method==3){elrs_follow_test(count);return;}
+    if(!modem_idle())return;
+    elrs_calibrate();
+    lora_rx_start(NULL);modem_ring_decoder_sink(lora_rx_block);modem_ring_decoder_reset(lora_rx_discontinuity);
+    if(!modem_ring_start(modem_node,1,true)){reply("ERR elrs_tune\n");return;}
+    unsigned most=0,least=~0u;uint64_t total=0;
+    for(unsigned k=0;k<count;k++){
+        int64_t begin=esp_timer_get_time();elrs_tune(2398u+k*37u%80u,method);
+        unsigned took=(unsigned)(esp_timer_get_time()-begin);
+        total+=took;if(took>most)most=took;
+        if(took<least)least=took;
+        vTaskDelay(5);
+    }
+    (void)modem_ring_stop();
+    modem_ring_stats_t r=modem_ring_stats();
+    char h[200];snprintf(h,sizeof(h),"ELRSTUNE method=%u count=%u least_us=%u mean_us=%u most_us=%u adc_overruns=%" PRIu32 " bb_overruns=%" PRIu32 " status=%" PRIu32 " depth=%" PRIu32 "\n",
+        method,count,least,(unsigned)(total/count),most,r.overruns,r.bb_overruns,r.status,r.bb_depth_max);
+    (void)modem_idle();reply(h);
+}
+static void elrs_frame(const uint8_t *symbols,unsigned count,uint32_t samples,const lora_rx_info_t *info){
     if(count!=elrs_symbols(elrs.bytes))return;
     uint8_t p[13];unsigned wrong=elrs_decode(symbols,elrs.bytes,p);
+    if(elrs.hop){elrs_hop_frame(p,wrong,samples,info);return;}
     if(wrong<=ELRS_WRONG_MAX)elrs.automatic=false;
     char h[200];unsigned used=snprintf(h,sizeof(h),"ELRSRX %" PRIu32 " %u %" PRId32 " %u %u ",
         (uint32_t)(esp_timer_get_time()/1000),lora_phy.invert,info->cfo,info->quality,wrong);
@@ -34,8 +244,9 @@ static void elrs_frame(const uint8_t *symbols,unsigned count,const lora_rx_info_
     snprintf(h+used,sizeof(h)-used,"\n");reply(h);
 }
 static void elrs_poll(void){
+    if(elrs.bytes && elrs.hop)elrs_hop_poll();
     if(!elrs.bytes || !elrs.automatic || esp_timer_get_time()<elrs.change_at)return;
-    unsigned bytes=elrs.bytes;
+    unsigned bytes=elrs.bytes;bool hop=elrs.hop;
     if(!modem_idle())return;
-    elrs.bytes=bytes;lora_phy.invert=!lora_phy.invert;(void)elrs_listen();
+    elrs.bytes=bytes;elrs.hop=hop;lora_phy.invert=!lora_phy.invert;(void)elrs_listen();
 }

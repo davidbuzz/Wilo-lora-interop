@@ -26,6 +26,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 
 - [Test 1](docs/test-1/README.md), 2026-12-28, **pass**: the ESP32-S3 transmits LoRa and a classic ESP32 receives (detects) it.
 - [Test 2](docs/test-2/README.md), 2026-12-28, **pass**: the ESP32-S3 reads ExpressLRS packets from a RadioMaster TX16S MK3, and the classic ESP32 detects them.
+- [Test 3](docs/test-3/README.md), **not run yet**: the ESP32-S3 follows the radio's hops. Bench checks without the radio pass.
 
 ## Running on power alone
 
@@ -124,8 +125,8 @@ Each slice was compared with the signal the firmware should send.
 ### Transmit LED
 
 The S3's RGB LED lights while a LoRa frame is on the air (`main/diagnostics/tx_led.h`). It is GPIO 48 on the
-ESP32-S3-DevKitM-1; change `ESP_SDR_TX_LED_GPIO` for other boards. The code is meant to show red but
-this board shows green, so the colour order in `tx_led.h` is probably wrong for it.
+ESP32-S3-DevKitM-1; change `ESP_SDR_TX_LED_GPIO` for other boards. This board showed green when
+red was sent first, so `tx_led.h` now sends green first. Not yet confirmed by eye.
 The prebuilt images in `esp32s3-lora24/firmware/` include it and the power-on beacon.
 
 ### Next tests
@@ -221,8 +222,8 @@ So there are two separate projects:
 
 1. **XR4 as a plain LoRa radio.** Put a small test firmware on it using RadioLib's LR1121 driver. Do this first.
 2. **ESP32-S3 that speaks ExpressLRS.** The 150 Hz and 100 Hz modes are SF7 at 812.5 kHz, so the signal type already
-   matches, and receiving on a fixed channel works. It still needs fast hopping, tight timing, transmit and the
-   ExpressLRS protocol. Whether the ESP32-S3 radio can retune fast enough is unknown. For experiments only, not for flying.
+   matches, and receiving on a fixed channel works. The S3 can retune in about 0.04 ms, fast enough to hop; see
+   [Test 3](docs/test-3/README.md). It still needs transmit and the rest of the ExpressLRS protocol. For experiments only, not for flying.
 
 ### XR4 pins, from the ExpressLRS targets repository **[source]**
 
