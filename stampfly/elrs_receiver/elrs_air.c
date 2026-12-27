@@ -16,6 +16,7 @@
 #include "heap_memory_layout.h"
 #include "nvs_flash.h"
 #include "soc/soc.h"
+#define ELRS_HOT IRAM_ATTR
 #include "elrs_codec.h"
 #include "elrs_link.h"
 #include "elrs_out.h"
@@ -67,12 +68,14 @@ static int64_t change;
 static unsigned channel_now;
 static uint32_t samples,settled;
 static int32_t lag;                 /* esp_timer minus sample count, in samples */
-static struct {volatile uint32_t gaps,hops,hop_most,hop_late,nudges,packets;} count;
+static struct {volatile uint32_t gaps,hops,hop_most,hop_late,nudges,packets,packet_most;} count;
+/* A frame waiting for its turn, see service(). */
+static struct {uint8_t symbols[ELRS_SYMBOLS_MAX];uint32_t end;bool waiting;} heard;
 /* Newest sticks, core 1 to core 0. */
 static uint16_t sticks[4][16];
 static volatile uint32_t sticks_at;
 
-static void pll_load(unsigned k){write_rfpll_sdm(pll[k].divider);ram_write_pll_cap(pll[k].cap&511u);}
+IRAM_ATTR static void pll_load(unsigned k){write_rfpll_sdm(pll[k].divider);ram_write_pll_cap(pll[k].cap&511u);}
 /* The vendor's retune calibrates the oscillator each time, which takes 0.6 to
  * 2 ms. Do it once for each channel and afterwards load what it found. */
 static void calibrate(void){
@@ -84,7 +87,7 @@ static void calibrate(void){
     pll_load(ELRS_SYNC_CHANNEL);channel_now=ELRS_SYNC_CHANNEL;
 }
 /* The settings age as the chip warms up: 2 is too high, the others too low. */
-static void correct(void){
+IRAM_ATTR static void correct(void){
     unsigned state=rom_chip_i2c_readReg(98,1,12)>>2&3u;
     if(!state)return;
     int step=state==2?-1:1;count.nudges++;
@@ -92,7 +95,7 @@ static void correct(void){
     for(unsigned k=0;k<ELRS_CHANNELS;k++)pll[k].cap=(pll[k].cap+step)&511u;
     pll_load(channel_now);
 }
-static void hop(int64_t now){
+IRAM_ATTR static void hop(int64_t now){
     int64_t due=change;
     correct();
 #ifndef ELRS_AIR_FAKE
@@ -106,14 +109,13 @@ static void hop(int64_t now){
     if(took>count.hop_most)count.hop_most=took;
     if(late>count.hop_late)count.hop_late=late;
 }
-static void unsettle(void){lag=INT32_MAX;settled=samples+SETTLE;}
-static void lost(void){lora_rx_discontinuity();unsettle();count.gaps++;}
-static void frame(const uint8_t *symbols,const lora7_header_t *h,const lora_rx_info_t *info){
-    (void)info;
-    if(h->length!=elrs_symbols(BYTES) || (int32_t)(samples-settled)<0 || lag==INT32_MAX)return;
+IRAM_ATTR static void unsettle(void){lag=INT32_MAX;settled=samples+SETTLE;}
+IRAM_ATTR static void lost(void){heard.waiting=false;lora_rx_discontinuity();unsettle();count.gaps++;}
+IRAM_ATTR static void packet(const uint8_t *symbols,uint32_t end){
+    if((int32_t)(end-settled)<0 || lag==INT32_MAX)return;
     uint8_t p[BYTES];
     if(elrs_decode(symbols,BYTES,p)>WRONG_MAX)return;
-    int64_t now=esp_timer_get_time(),at=now-(int32_t)((uint32_t)now*4u-(uint32_t)lag-samples)/4;
+    int64_t now=esp_timer_get_time(),at=now-(int32_t)((uint32_t)now*4u-(uint32_t)lag-end)/4;
     if(!elrs_link_packet(&link_,p,at))return;
     change=now;                     /* the clock may have moved: look again */
     count.packets++;
@@ -125,8 +127,6 @@ static void frame(const uint8_t *symbols,const lora7_header_t *h,const lora_rx_i
 }
 IRAM_ATTR static void feed(const uint32_t *words,unsigned first,unsigned n){
     static unsigned odd,turn;
-    int64_t now=esp_timer_get_time();
-    if(now>=change)hop(now);
     odd+=n;samples+=odd/4;odd&=3;
     lora_rx_raw(words,first,n);
     if(!(++turn&1u)){
@@ -134,6 +134,22 @@ IRAM_ATTR static void feed(const uint32_t *words,unsigned first,unsigned n){
         /* Compare modulo 2^32: the difference itself drifts through all values. */
         if(lag==INT32_MAX || (int32_t)((uint32_t)d-(uint32_t)lag)<0)lag=d==INT32_MAX?d-1:d;
     }
+}
+IRAM_ATTR static void frame(const uint8_t *symbols,const lora7_header_t *h,const lora_rx_info_t *info){
+    (void)info;
+    if(h->length!=elrs_symbols(BYTES))return;
+    memcpy(heard.symbols,symbols,h->length);heard.end=samples;heard.waiting=true;
+}
+/* One job at a time, so that none holds up the samples for long. */
+IRAM_ATTR static bool service(void){
+    int64_t now=esp_timer_get_time();
+    if(now>=change){hop(now);return true;}
+    if(!heard.waiting)return false;
+    heard.waiting=false;
+    uint32_t begin=esp_cpu_get_cycle_count();
+    packet(heard.symbols,heard.end);
+    uint32_t cost=esp_cpu_get_cycle_count()-begin;if(cost>count.packet_most)count.packet_most=cost;
+    return true;
 }
 static bool radio(void){
     esp_err_t e=nvs_flash_init();
@@ -177,7 +193,7 @@ static void look_after(void *unused){
 #ifdef ELRS_AIR_FAKE                 /* bench: hop as if following a radio */
     link_.count=256;link_.end=link_.good=esp_timer_get_time();elrs_link_state(&link_,ELRS_TRACK);
 #endif
-    ready=modem_ring_init() && modem_ring_banks(2) && modem_ring_raw_sink(feed) && modem_ring_decoder_reset(lost);
+    ready=modem_ring_init() && modem_ring_banks(2) && modem_ring_raw_sink(feed) && modem_ring_raw_service(service) && modem_ring_decoder_reset(lost);
     if(ready && !paused)(void)listen();
     (void)xSemaphoreGive(guard);
     printf("ELRS receiver %s\n",ready?"started":"did not start");
@@ -217,7 +233,7 @@ elrs_air_status_t elrs_air_status(void){
     modem_ring_stats_t r=modem_ring_stats();
     elrs_air_status_t out={.state=link_.state,.running=ready && modem_ring_running(),.live=rc.live,.packets=count.packets,
         .frames=rc.frames,.failsafes=rc.failsafes,.gaps=count.gaps,.restarts=restarts,.status=last_status,
-        .hops=count.hops,.hop_most_us=count.hop_most,.hop_late_us=count.hop_late,.nudges=count.nudges,.slice_most=r.slice_max};
+        .hops=count.hops,.hop_most_us=count.hop_most,.hop_late_us=count.hop_late,.nudges=count.nudges,.slice_most=r.slice_max,.packet_most=count.packet_most};
     if(r.pairs)out.busy=(unsigned)(r.work*1000u/(15ull*r.pairs));
     if(link_.state==ELRS_TRACK)out.quality=elrs_rc_quality(&rc,link_.count+(uint32_t)((esp_timer_get_time()-link_.end)/(int32_t)link_.period),elrs_silent(link_.ratio));
     return out;

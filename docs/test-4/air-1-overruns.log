@@ -1,0 +1,147 @@
+   0.0 ESP-ROM:esp32s3-20210327
+   0.0 rst:0x15 (USB_UART_CHIP_RESET),boot:0x28 (SPI_FAST_FLASH_BOOT)
+   1.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   2.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   3.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   4.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   5.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   5.5 LOAD t=5151 loop_hz=150.0 of 150 heap_free=58132 largest=31744 least_ever=54372
+   5.5 ELRS state=0 running=0 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=0.0% slice=0
+   6.6 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   7.6 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   8.6 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+   9.6 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  10.6 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  10.6 LOAD t=10259 loop_hz=150.0 of 150 heap_free=57852 largest=31744 least_ever=54372
+  10.6 ELRS state=0 running=0 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=0.0% slice=0
+  11.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  12.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  13.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  14.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  15.8 ELRS receiver started
+  15.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  15.8 LOAD t=15539 loop_hz=150.0 of 150 heap_free=13248 largest=7168 least_ever=12984
+  15.9 ELRS state=0 running=1 live=0 quality=0 packets=0 frames=0 failsafes=0 gaps=0 restarts=0 status=0 hops=0 hop_us=0 late_us=0 nudges=0 busy=0.0% slice=0
+  17.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  18.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  19.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  20.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  21.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  21.0 LOAD t=20680 loop_hz=150.1 of 150 heap_free=13024 largest=7168 least_ever=12768
+  21.0 ELRS state=2 running=1 live=0 quality=0 packets=15 frames=0 failsafes=0 gaps=1066 restarts=0 status=0 hops=192 hop_us=54 late_us=269 nudges=0 busy=62.8% slice=54693
+  22.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  23.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  24.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  25.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  26.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  26.1 LOAD t=25820 loop_hz=149.9 of 150 heap_free=13024 largest=7168 least_ever=12768
+  26.1 ELRS state=0 running=1 live=0 quality=0 packets=15 frames=0 failsafes=0 gaps=1949 restarts=0 status=0 hops=203 hop_us=54 late_us=269 nudges=0 busy=62.9% slice=54693
+  27.3 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  28.3 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  29.3 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  30.3 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  31.3 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  31.3 LOAD t=30960 loop_hz=150.1 of 150 heap_free=13024 largest=7168 least_ever=12768
+  31.3 ELRS state=0 running=1 live=0 quality=0 packets=15 frames=0 failsafes=0 gaps=2745 restarts=0 status=0 hops=203 hop_us=54 late_us=269 nudges=0 busy=63.4% slice=30493
+  32.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=0 pitch=0 throttle=0 yaw=0 ch5=0 ch6=0 ch7=0 ch8=0
+  33.4 STICKS live=1 quality=23 armed=0 mode=0 rc_failsafe=0 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  34.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=0 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  35.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  36.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  36.4 LOAD t=36099 loop_hz=149.8 of 150 heap_free=13024 largest=7168 least_ever=12768
+  36.4 ELRS state=2 running=1 live=0 quality=0 packets=31 frames=3 failsafes=1 gaps=3450 restarts=0 status=0 hops=333 hop_us=58 late_us=271 nudges=0 busy=63.0% slice=55048
+  37.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  38.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  39.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  40.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  41.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  41.6 LOAD t=41244 loop_hz=150.0 of 150 heap_free=13024 largest=7168 least_ever=12768
+  41.6 ELRS state=0 running=1 live=0 quality=0 packets=31 frames=3 failsafes=1 gaps=4485 restarts=0 status=0 hops=411 hop_us=58 late_us=271 nudges=0 busy=62.9% slice=55048
+  42.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  43.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  44.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  45.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  46.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  46.7 LOAD t=46385 loop_hz=150.1 of 150 heap_free=13024 largest=7168 least_ever=12768
+  46.7 ELRS state=0 running=1 live=0 quality=0 packets=31 frames=3 failsafes=1 gaps=5440 restarts=0 status=0 hops=411 hop_us=58 late_us=271 nudges=0 busy=62.9% slice=55048
+  47.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  48.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  49.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  50.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  51.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  51.8 LOAD t=51527 loop_hz=150.1 of 150 heap_free=13024 largest=7168 least_ever=12768
+  51.9 ELRS state=0 running=1 live=0 quality=0 packets=31 frames=3 failsafes=1 gaps=6367 restarts=0 status=0 hops=411 hop_us=58 late_us=271 nudges=0 busy=62.9% slice=55048
+  53.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  54.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  55.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  56.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  57.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  57.0 LOAD t=56667 loop_hz=150.0 of 150 heap_free=13024 largest=7168 least_ever=12768
+  57.0 ELRS state=0 running=1 live=0 quality=0 packets=31 frames=3 failsafes=1 gaps=7276 restarts=0 status=0 hops=411 hop_us=58 late_us=271 nudges=0 busy=62.9% slice=55048
+  58.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  59.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  60.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  61.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  62.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  62.1 LOAD t=61807 loop_hz=149.9 of 150 heap_free=13024 largest=7168 least_ever=12768
+  62.1 ELRS state=0 running=1 live=0 quality=0 packets=31 frames=3 failsafes=1 gaps=8129 restarts=0 status=0 hops=411 hop_us=58 late_us=271 nudges=0 busy=63.4% slice=33065
+  63.2 STICKS live=0 quality=18 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  64.3 STICKS live=0 quality=24 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  65.3 STICKS live=0 quality=3 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  66.3 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  67.3 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  67.3 LOAD t=66950 loop_hz=150.0 of 150 heap_free=12808 largest=7168 least_ever=12684
+  67.3 ELRS state=2 running=1 live=0 quality=0 packets=89 frames=3 failsafes=1 gaps=8893 restarts=0 status=0 hops=579 hop_us=58 late_us=271 nudges=0 busy=63.1% slice=55666
+  68.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  69.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  70.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  71.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  72.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  72.4 LOAD t=72093 loop_hz=149.9 of 150 heap_free=12808 largest=7168 least_ever=12684
+  72.4 ELRS state=0 running=1 live=0 quality=0 packets=89 frames=3 failsafes=1 gaps=10078 restarts=0 status=0 hops=678 hop_us=59 late_us=271 nudges=0 busy=63.0% slice=55666
+  73.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  74.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  75.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  76.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  77.5 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  77.5 LOAD t=77238 loop_hz=150.0 of 150 heap_free=13024 largest=7168 least_ever=12684
+  77.6 ELRS state=0 running=1 live=0 quality=0 packets=89 frames=3 failsafes=1 gaps=11215 restarts=0 status=0 hops=678 hop_us=59 late_us=271 nudges=0 busy=62.9% slice=55666
+  78.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  79.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  80.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  81.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  82.7 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  82.7 LOAD t=82378 loop_hz=149.9 of 150 heap_free=13024 largest=7168 least_ever=12624
+  82.7 ELRS state=0 running=1 live=0 quality=0 packets=89 frames=3 failsafes=1 gaps=12305 restarts=0 status=0 hops=678 hop_us=59 late_us=271 nudges=0 busy=62.9% slice=55666
+  83.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  84.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  85.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  86.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  87.8 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  87.8 LOAD t=87518 loop_hz=149.8 of 150 heap_free=13024 largest=7168 least_ever=12624
+  87.8 ELRS state=0 running=1 live=0 quality=0 packets=89 frames=3 failsafes=1 gaps=13506 restarts=0 status=0 hops=678 hop_us=59 late_us=271 nudges=0 busy=62.9% slice=55666
+  89.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  90.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  91.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  92.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  93.0 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  93.0 LOAD t=92658 loop_hz=149.7 of 150 heap_free=13024 largest=7168 least_ever=12624
+  93.0 ELRS state=0 running=1 live=0 quality=0 packets=89 frames=3 failsafes=1 gaps=14727 restarts=0 status=0 hops=678 hop_us=59 late_us=271 nudges=0 busy=62.5% slice=11572
+  94.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1684 ch7=2000 ch8=1503
+  95.1 STICKS live=0 quality=1 armed=0 mode=0 rc_failsafe=0 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+  96.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+  97.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+  98.1 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+  98.1 LOAD t=97800 loop_hz=150.1 of 150 heap_free=13024 largest=7168 least_ever=12624
+  98.1 ELRS state=2 running=1 live=0 quality=0 packets=102 frames=6 failsafes=2 gaps=16081 restarts=0 status=0 hops=828 hop_us=59 late_us=289 nudges=0 busy=63.1% slice=56416
+  99.2 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 100.2 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 101.2 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 102.2 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 103.2 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 103.3 LOAD t=102942 loop_hz=150.1 of 150 heap_free=13024 largest=7168 least_ever=12624
+ 103.3 ELRS state=0 running=1 live=0 quality=0 packets=102 frames=6 failsafes=2 gaps=17697 restarts=0 status=0 hops=879 hop_us=59 late_us=289 nudges=0 busy=62.9% slice=56416
+ 104.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 105.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 106.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503
+ 107.4 STICKS live=0 quality=0 armed=0 mode=0 rc_failsafe=1 roll=1500 pitch=1500 throttle=989 yaw=1500 ch5=999 ch6=1156 ch7=999 ch8=1503

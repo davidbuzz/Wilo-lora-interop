@@ -49,9 +49,11 @@ static unsigned decode_epoch;
 static modem_block_fn decoder_sink;
 static void (*decoder_reset)(void);
 static void (*raw_sink)(const uint32_t *,unsigned,unsigned);
+static bool (*raw_service)(void);
 /* Banks lowest..2 take turns. With two, a bank must be decoded before the other
  * one is full; with three there is one whole bank of slack. */
 static unsigned lowest;
+static unsigned reserve; /* cycles the next slice may take; one slow slice is forgotten in about 50 ms */
 static inline uint32_t *bank(unsigned b){return (uint32_t *)(0x3fcb0000u+b*65536u);}
 HOT static void select_bank(uint32_t saved,unsigned b) {
     REG_WRITE(OWNER,(saved&~15u)|(1u<<b));MEMW();
@@ -141,6 +143,7 @@ HOT static void slice(void) {
     if(raw_sink)raw_sink(bank(b),first,n);else modem_decoder_native(bank(b),first,n,sign,invert);
     unsigned cost=esp_cpu_get_cycle_count()-start;stats.work+=cost;
     if(cost>stats.slice_max)stats.slice_max=cost;
+    reserve-=reserve>>9;if(cost>reserve)reserve=cost;
     units[b].used+=n;
     if(units[b].used==units[b].count) {
         units[b].pending=false;
@@ -158,9 +161,8 @@ HOT static void run(void) {
     if(!capture_units)modem_native_sink(queue_baseband);
     unsigned start_probe[3]={0},end_probe[3]={0};
     const unsigned base=capture_units?0:lowest;
-    /* The first long slice must not make the bank change late. In raw mode a slice
-     * can contain a retune and a packet as well. */
-    const unsigned floor=raw_sink?30000:8192;
+    /* The first long slice must not make the bank change late. */
+    const unsigned floor=raw_sink?20000:8192;reserve=0;
     /* Snapshot diagnostics tolerate the initial ADC index/tap bias at the
      * faster clocks. Steady 16 MS/s DSP keeps the cheaper short probes. */
     unsigned start_guard=capture_units?3072:START_GUARD;
@@ -186,7 +188,7 @@ HOT static void run(void) {
             /* Keep the oldest completed bank available for the full two-bank
              * grace period. Do not erase its tail early merely to prefill a
              * future bank while there is still time to finish processing it. */
-            unsigned budget=stats.slice_max>floor?stats.slice_max:floor;
+            unsigned budget=reserve>floor?reserve:floor;
             const bool last=base?written+budget/cpp+256>=THRESHOLD:written>=THRESHOLD-2048;
             if(!prepared && need_next && (!units[next].pending || last)) {
                 retire(next);
@@ -195,7 +197,14 @@ HOT static void run(void) {
                 fill(next,start_probe[next],start_guard);fill(next,end_probe[next],end_guard);
                 prepared=true;continue;
             }
-            if(!capture_units && written+budget/cpp+256<THRESHOLD)slice();
+            if(!capture_units && written+budget/cpp+256<THRESHOLD) {
+                const unsigned begin=esp_cpu_get_cycle_count();
+                if(raw_service && raw_service()) {
+                    const unsigned cost=esp_cpu_get_cycle_count()-begin;stats.work+=cost;
+                    if(cost>stats.service_max)stats.service_max=cost;
+                    if(cost>reserve)reserve=cost;
+                } else slice();
+            }
         }
         if(stats.status)break;
         unsigned late=written-THRESHOLD;
@@ -252,7 +261,11 @@ bool modem_ring_decoder_sink(modem_block_fn sink){
 }
 bool modem_ring_raw_sink(void (*sink)(const uint32_t *,unsigned,unsigned)){
     if(busy || requested || bb_head!=bb_tail)return false;
-    raw_sink=sink;MEMW();return true;
+    raw_sink=sink;raw_service=NULL;MEMW();return true;
+}
+bool modem_ring_raw_service(bool (*service)(void)){
+    if(busy || requested)return false;
+    raw_service=service;MEMW();return true;
 }
 bool modem_ring_decoder_reset(void (*reset)(void)){
     if(busy || requested || bb_head!=bb_tail)return false;

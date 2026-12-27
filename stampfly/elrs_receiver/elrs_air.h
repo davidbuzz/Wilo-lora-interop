@@ -19,7 +19,7 @@ typedef struct {
     uint32_t gaps,restarts,status;      /* lost samples; ring restarts; why it last stopped */
     uint32_t hops,hop_most_us,hop_late_us,nudges;
     unsigned busy;                      /* tenths of a percent of core 1 */
-    uint32_t slice_most;                /* cycles */
+    uint32_t slice_most,packet_most;    /* cycles */
 } elrs_air_status_t;
 /* Starts everything in the background. False if there is no memory for it. */
 bool elrs_air_begin(void);

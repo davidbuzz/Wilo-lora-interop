@@ -7,6 +7,9 @@
  * controller must act on that. After a gap of ELRS_FAILSAFE_US output resumes
  * only when ELRS_RESUME packets have arrived and every switch is known again. */
 #pragma once
+#ifndef ELRS_HOT /* IRAM_ATTR where this has to be quick */
+#define ELRS_HOT
+#endif
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -30,7 +33,7 @@ static void elrs_rc_start(elrs_rc_t *r){
     r->channel[2]=172;r->channel[4]=CRSF_LOW; /* throttle down, disarmed */
 }
 /* Any good packet counts for link quality. */
-static void elrs_rc_slot(elrs_rc_t *r,uint32_t count){
+ELRS_HOT static void elrs_rc_slot(elrs_rc_t *r,uint32_t count){
     if((int32_t)(count-r->newest)>128 || (int32_t)(count-r->newest)<-128){memset(r->slots,0,sizeof(r->slots));r->newest=count;}
     while((int32_t)(count-r->newest)>0){r->newest++;r->slots[r->newest/32%4]&=~(1u<<r->newest%32);}
     r->slots[count/32%4]|=1u<<count%32;
@@ -48,13 +51,13 @@ static unsigned elrs_rc_quality(const elrs_rc_t *r,uint32_t now,unsigned silent)
 }
 static unsigned elrs_silent(unsigned ratio){return ratio?256u>>ratio:1u;} /* 1 is 1:128 ... 7 is 1:2 */
 /* True when failsafe has just begun. */
-static bool elrs_rc_check(elrs_rc_t *r,int64_t now){
+ELRS_HOT static bool elrs_rc_check(elrs_rc_t *r,int64_t now){
     if(!r->run || now-r->last<ELRS_FAILSAFE_US)return false;
     bool was=r->live;
     r->run=r->heard=0;r->live=false;r->failsafes+=was;return was;
 }
 /* A good stick packet. True if a frame should be sent now. */
-static bool elrs_rc_packet(elrs_rc_t *r,const uint8_t *p,uint32_t count,bool wide,unsigned ratio,int64_t now){
+ELRS_HOT static bool elrs_rc_packet(elrs_rc_t *r,const uint8_t *p,uint32_t count,bool wide,unsigned ratio,int64_t now){
     (void)elrs_rc_check(r,now);
     uint64_t sticks=0;for(unsigned k=0;k<5;k++)sticks|=(uint64_t)p[1+k]<<8*k;
     for(unsigned k=0;k<4;k++)r->channel[k]=172u+((sticks>>10*k&1023u)*1639u*2u/1023u+1u)/2u;

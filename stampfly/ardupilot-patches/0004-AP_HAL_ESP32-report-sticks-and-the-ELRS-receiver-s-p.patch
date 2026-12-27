@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: David Buzz <davidbuzz@gmail.com>
+Date: Mon, 28 Dec 2026 02:33:14 +1000
+Subject: [PATCH 4/4] AP_HAL_ESP32: report sticks and the ELRS receiver's
+ packet cost
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+---
+ libraries/AP_HAL_ESP32/Scheduler.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/libraries/AP_HAL_ESP32/Scheduler.cpp b/libraries/AP_HAL_ESP32/Scheduler.cpp
+index 91ae3d3e01..761cd1694c 100644
+--- a/libraries/AP_HAL_ESP32/Scheduler.cpp
++++ b/libraries/AP_HAL_ESP32/Scheduler.cpp
+@@ -509,10 +509,10 @@ void Scheduler::_load_report(void *arg)
+                unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL)));
+ #if HAL_ESP32_ELRS_ENABLED
+         const elrs_air_status_t e = elrs_air_status();
+-        printf("ELRS state=%u running=%u live=%u quality=%u packets=%lu frames=%lu failsafes=%lu gaps=%lu restarts=%lu status=%lu hops=%lu hop_us=%lu late_us=%lu nudges=%lu busy=%u.%u%% slice=%lu\n",
++        printf("ELRS state=%u running=%u live=%u quality=%u packets=%lu frames=%lu failsafes=%lu gaps=%lu restarts=%lu status=%lu hops=%lu hop_us=%lu late_us=%lu nudges=%lu busy=%u.%u%% slice=%lu packet=%lu\n",
+                e.state, e.running, e.live, e.quality, (unsigned long)e.packets, (unsigned long)e.frames, (unsigned long)e.failsafes,
+                (unsigned long)e.gaps, (unsigned long)e.restarts, (unsigned long)e.status, (unsigned long)e.hops,
+-               (unsigned long)e.hop_most_us, (unsigned long)e.hop_late_us, (unsigned long)e.nudges, e.busy/10, e.busy%10, (unsigned long)e.slice_most);
++               (unsigned long)e.hop_most_us, (unsigned long)e.hop_late_us, (unsigned long)e.nudges, e.busy/10, e.busy%10, (unsigned long)e.slice_most, (unsigned long)e.packet_most);
+ #endif
+         for (UBaseType_t i=0; i<n; i++) {
+             uint32_t before = 0;
+-- 
+2.43.0
+
