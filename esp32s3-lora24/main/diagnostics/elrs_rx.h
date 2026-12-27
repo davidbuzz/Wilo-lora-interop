@@ -136,14 +136,13 @@ static bool elrs_listen(void){
 static void elrs_hop_frame(const uint8_t *p,unsigned wrong,uint32_t samples,const lora_rx_info_t *info){
     if(wrong>ELRS_WRONG_MAX || elrs.reset)return;
     int64_t at=elrs_when(samples);
-    /* Keep the hop order search out of the locked part: it takes milliseconds.
-     * Only this task changes the link, so working on a copy is safe. */
+    /* Only this task changes the link, so working on a copy is safe. */
     static elrs_link_t next;next=elrs_link;
     int32_t error=(int32_t)((at-next.end)%(int32_t)next.period);
     if(error>(int32_t)next.period/2)error-=next.period;
     bool good=elrs_link_packet(&next,p,at);
     if(!good)return;
-    unsigned mhz=elrs_mhz;bool begin=next.state==ELRS_TRACK && elrs_link.state!=ELRS_TRACK;
+    unsigned mhz=elrs_mhz;bool begin=next.state!=elrs_link.state;
     portENTER_CRITICAL(&elrs_lock);elrs_link=next;portEXIT_CRITICAL(&elrs_lock);
     elrs.automatic=false;
     if(begin){elrs_report_at=0;}
@@ -157,6 +156,11 @@ static void elrs_hop_poll(void){
         elrs.reset=false;elrs_lag=INT32_MAX;
         portENTER_CRITICAL(&elrs_lock);elrs_link.state=ELRS_SEARCH;portEXIT_CRITICAL(&elrs_lock);
         reply("ELRSGAP\n");
+    }
+    if(elrs_link.learning){
+        static elrs_link_t next;next=elrs_link;
+        if(elrs_learn_step(&next))elrs_report_at=0;
+        portENTER_CRITICAL(&elrs_lock);elrs_link=next;portEXIT_CRITICAL(&elrs_lock);
     }
     int64_t now=elrs_now();
     portENTER_CRITICAL(&elrs_lock);bool lost=elrs_link_check(&elrs_link,now);portEXIT_CRITICAL(&elrs_lock);

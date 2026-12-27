@@ -18,6 +18,7 @@ int main(void){
         packets++;int64_t at=(int64_t)(s*6666);
         elrs_link_check(&l,at);
         bool ok=elrs_link_packet(&l,p,at);good+=ok;
+        for(unsigned k=0;k<5;k++)elrs_learn_step(&l);
         if(ok && l.state==ELRS_TRACK){tracked++;direct+=l.order[elrs_place(&l,l.count)]%4==1;}
         if(l.state!=was){printf("%.1f s: state %u, learning scores %u and %u\n",ms/1e3,l.state,(unsigned)l.best,(unsigned)l.second);was=l.state;}
     }

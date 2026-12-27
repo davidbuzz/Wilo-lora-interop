@@ -29,6 +29,7 @@ typedef struct {
     int64_t end,good;                  /* end of packet `count`; last good packet */
     uint8_t order[ELRS_PLACES];
     uint16_t heard[ELRS_PLACES];unsigned heard_total,heard_next;
+    uint16_t sample[ELRS_PLACES];bool learning;unsigned try,winner;
     uint32_t track_from,track_got;     /* since TRACK began */
     uint32_t best,second;              /* scores of the last learning attempt */
 } elrs_link_t;
@@ -57,26 +58,30 @@ static bool elrs_checksum(const uint8_t *p,unsigned bytes,uint16_t seed){
     return false;
 }
 static inline unsigned elrs_place(const elrs_link_t *l,uint32_t count){return (l->base+count/ELRS_PER_HOP)%ELRS_PLACES;}
-static bool elrs_learn(elrs_link_t *l){
-    static uint8_t order[ELRS_PLACES];
-    uint8_t uid[4];memcpy(uid,l->uid,4);unsigned byte=0;l->best=l->second=0;
-    for(unsigned k=0;k<128;k++){
-        uint32_t channel[ELRS_CHANNELS]={0},score=0;
-        uid[0]=k;elrs_order(uid,order);
-        for(unsigned j=0;j<ELRS_PLACES;j++)channel[order[j]]+=l->heard[j];
-        for(unsigned j=0;j<ELRS_CHANNELS;j++)score+=channel[j]*channel[j];
-        if(score>l->best){l->second=l->best;l->best=score;byte=k;}else if(score>l->second)l->second=score;
-    }
-    if(l->best*4u<l->second*5u)return false;
-    l->uid[0]=byte;elrs_order(l->uid,l->order);l->known=true;return true;
-}
 static void elrs_link_start(elrs_link_t *l,unsigned bytes){
     memset(l,0,sizeof(*l));l->bytes=bytes;l->period=bytes==13?10000:6666;
 }
 static void elrs_link_state(elrs_link_t *l,unsigned state){
     l->state=state;
-    if(state==ELRS_LEARN){memset(l->heard,0,sizeof(l->heard));l->heard_total=0;l->heard_next=128;}
+    if(state==ELRS_LEARN){memset(l->heard,0,sizeof(l->heard));l->heard_total=0;l->heard_next=128;l->learning=false;l->try=0;}
     if(state==ELRS_TRACK){l->track_from=l->count;l->track_got=0;}
+}
+/* Try one of the 128 values of byte 2, about 0.1 ms. All at once would hold up
+ * the decoder for too long. True when the hop order has just been found. */
+static bool elrs_learn_step(elrs_link_t *l){
+    static uint8_t order[ELRS_PLACES];
+    if(l->state!=ELRS_LEARN || !l->learning)return false;
+    if(l->try==0){l->best=l->second=0;memcpy(l->sample,l->heard,sizeof(l->sample));}
+    uint8_t uid[4];memcpy(uid,l->uid,4);uid[0]=l->try;elrs_order(uid,order);
+    uint32_t channel[ELRS_CHANNELS]={0},score=0;
+    for(unsigned j=0;j<ELRS_PLACES;j++)channel[order[j]]+=l->sample[j];
+    for(unsigned j=0;j<ELRS_CHANNELS;j++)score+=channel[j]*channel[j];
+    if(score>l->best){l->second=l->best;l->best=score;l->winner=l->try;}else if(score>l->second)l->second=score;
+    if(++l->try<128)return false;
+    l->try=0;l->learning=false;l->heard_next=l->heard_total+32;
+    if(l->best*4u<l->second*5u)return false;
+    l->uid[0]=l->winner;elrs_order(l->uid,l->order);l->known=true;
+    elrs_link_state(l,ELRS_TRACK);return true;
 }
 /* A decoded packet that ended at `at`. True if its checksum and timing fit. */
 static bool elrs_link_packet(elrs_link_t *l,const uint8_t *p,int64_t at){
@@ -109,9 +114,7 @@ static bool elrs_link_packet(elrs_link_t *l,const uint8_t *p,int64_t at){
     if(l->state==ELRS_TRACK)l->track_got++;
     if(l->state==ELRS_LEARN){
         l->heard[elrs_place(l,l->count)]++;
-        if(++l->heard_total>=l->heard_next){
-            if(elrs_learn(l))elrs_link_state(l,ELRS_TRACK);else l->heard_next+=64;
-        }
+        if(++l->heard_total>=l->heard_next)l->learning=true; /* elrs_learn_step does it */
     }
     return true;
 }

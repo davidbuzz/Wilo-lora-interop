@@ -38,6 +38,7 @@ int main(void){
                 make(p,bytes,place%80==0 && count%4==1,count,place);
                 /* the counter's low byte must match the hop place's phase */
                 elrs_link_packet(&l,p,(int64_t)end+rand()%17-8);
+                for(unsigned k=0;k<5;k++)elrs_learn_step(&l); /* the S3 does one a millisecond */
             }
             if(at_lock){locked++;lock_s+=at_lock;right+=!((l.uid[0]^uid[0])&127);double share=got/(double)sent;if(share<worst)worst=share;}
         }
