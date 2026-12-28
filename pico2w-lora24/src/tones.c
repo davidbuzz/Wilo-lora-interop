@@ -1,0 +1,79 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "tones.h"
+#include <math.h>
+
+static uint8_t start_of[TONES][PHASES];
+/* Turns per sample * 2^32 of tone k. The tones are the middles of 32 equal parts of the channel. */
+static uint32_t tone_step(unsigned k, unsigned offset) {
+    /* MHz = offset/2 + 0.8125*(2k-31)/64, over 40 */
+    int64_t num = (int64_t)offset * 64 * 10000 + (int64_t)8125 * 2 * (2 * (int)k - 31);
+    return (uint32_t)((num << 32) / ((int64_t)2 * 64 * 10000 * 40));
+}
+
+void tones_make(uint32_t *words, unsigned offset, int amplitude) {
+    static int16_t wave[1024];
+    for (int i = 0; i < 1024; i++)
+        wave[i] = lroundf(amplitude * cosf(i * 6.28318531f / 1024));
+    for (unsigned k = 0; k < TONES; k++) {
+        uint32_t step = tone_step(k, offset);
+        for (unsigned i = 0; i < 2 * TONE_WORDS; i++) {
+            uint32_t p = (step * (i % TONE_WORDS) + (1u << 21)) >> 22;
+            int re = wave[p & 1023], im = wave[(p - 256) & 1023];
+            words[k * 2 * TONE_WORDS + i] = (uint32_t)re << 16 | (im & 0xffff);
+        }
+        for (unsigned p = 0; p < PHASES; p++) {
+            uint32_t best = ~0u;
+            for (unsigned o = 0; o < TONE_STARTS; o++) {
+                /* phase in the middle of the piece */
+                int32_t d = step * o + step / 2 * (PIECE - 1) - p * (0x80000000u / (PHASES / 2));
+                uint32_t e = d < 0 ? 0u - (uint32_t)d : (uint32_t)d;
+                if (e < best)
+                    best = e, start_of[k][p] = o;
+            }
+        }
+    }
+}
+
+/* Phase of the up-chirp x units after its lower edge, 2^32 = a turn. It is a whole number of turns
+ * at both ends, so every symbol starts and ends at phase 0 and the frame has no steps. */
+static uint32_t chirp(uint32_t x) {
+    return ((x * x) << 16) - (x << 27);
+}
+
+unsigned tones_pieces(uint16_t *to, unsigned most, const frame_t *f) {
+    enum { HEAD = AIR_PREAMBLE + 2 };
+    const unsigned offset = tones_offset(f->air.half_mhz);
+    const int64_t edge = 1744830464; /* 0.40625 turns in a microsecond: the edge of the channel */
+    const uint32_t end = (HEAD + f->count) * AIR_SYMBOL + 9 * AIR_SYMBOL / 4;
+    unsigned n = 0;
+    uint32_t before = 0;
+    for (uint32_t t = 0, k = 0, from = 0; t < end; n++) {
+        if (n >= most)
+            return 0;
+        t += AIR_US;
+        uint32_t phase = 0;
+        if (t < end) {
+            uint32_t length;
+            while (length = k == HEAD + 2 ? AIR_SYMBOL / 4 : AIR_SYMBOL, t >= from + length)
+                from += length, k++;
+            unsigned s = k < AIR_PREAMBLE       ? 0
+                         : k == AIR_PREAMBLE    ? (f->air.sync >> 4) * 8
+                         : k == HEAD - 1        ? (f->air.sync & 15) * 8
+                         : k < HEAD + 3         ? 0
+                                                : f->symbols[k - HEAD - 3] & 127;
+            uint32_t x = s * AIR_CHIP;
+            phase = chirp((x + t - from) % AIR_SYMBOL) - chirp(x);
+            if ((k >= HEAD && k < HEAD + 3) != (f->air.invert != 0))
+                phase = 0u - phase;
+        }
+        int32_t turned = phase - before;
+        int tone = (int)((turned + edge) * TONES / (2 * edge));
+        tone = tone < 0 ? 0 : tone >= TONES ? TONES - 1 : tone;
+        uint32_t middle = before + (uint32_t)(turned / 2) + (offset * (2 * n + 1) << 30);
+        unsigned p = (middle + 0x80000000u / PHASES) / (0x80000000u / (PHASES / 2)) % PHASES;
+        /* The two copies in turn: a piece with the last word of the one before would be cut there */
+        to[n] = (tone * 2 + (n & 1)) * TONE_WORDS + start_of[tone][p];
+        before = phase;
+    }
+    return n;
+}
