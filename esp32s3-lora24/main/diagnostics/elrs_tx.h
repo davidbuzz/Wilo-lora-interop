@@ -18,6 +18,8 @@ static struct {
     elrs_send_t send;uint32_t first;unsigned fixed;
     unsigned owner,copy_max,late,status;uint32_t blocks;
     volatile bool stop,done,started;volatile int64_t epoch;
+    int64_t begin_at;uint32_t blocks_most;     /* 0: at once, without end */
+    unsigned other;                             /* the bank that takes turns with bank 2: 0 or 1 */
     uint32_t hop_slot;unsigned hops,hop_late,hop_took,nudges,channel;
 } etx;
 static esp_timer_handle_t etx_timer;
@@ -27,11 +29,11 @@ IRAM_ATTR static void etx_half(uint32_t *dst,uint32_t half){
     uint32_t slot=(uint32_t)(at/ELRS_TX_PERIOD);
     lora_stream_render(dst,slot,(uint32_t)(at-(uint64_t)slot*ELRS_TX_PERIOD),FEED_HALF);
 }
-IRAM_ATTR static void etx_feed(void *unused){
-    (void)unused;
+IRAM_ATTR static void etx_play(void){
     const uint32_t half_cycles=FEED_HALF*6u,ctrl=FEED_WORDS|BIT(19);
     unsigned irq=portSET_INTERRUPT_MASK_FROM_ISR(),active=2;
     REG_WRITE(S3_TX_CTRL_REG,ctrl);
+    while(esp_timer_get_time()<etx.begin_at){}
     uint32_t begin=esp_cpu_get_cycle_count();
     REG_WRITE(S3_TX_CTRL_REG,ctrl|BIT(31));
     etx.epoch=esp_timer_get_time();etx.started=true;
@@ -40,7 +42,8 @@ IRAM_ATTR static void etx_feed(void *unused){
         while((int32_t)(esp_cpu_get_cycle_count()-begin-FEED_GUARD)<0){}
         uint32_t late=esp_cpu_get_cycle_count()-begin-FEED_GUARD;if(late>etx.late)etx.late=late;
         if(late>512){etx.status=1;break;}
-        unsigned half=block&1u,next=active==2?0:2;
+        if(etx.blocks_most && block>=etx.blocks_most)break;
+        unsigned half=block&1u,next=active==2?etx.other:2;
         REG_WRITE(SRAM_OWNER_REG,(etx.owner&~15u)|(1u<<next));
         __asm__ volatile("memw" ::: "memory");
         uint32_t t=esp_cpu_get_cycle_count();
@@ -54,8 +57,8 @@ IRAM_ATTR static void etx_feed(void *unused){
     REG_WRITE(S3_TX_CTRL_REG,0);
     portCLEAR_INTERRUPT_MASK_FROM_ISR(irq);
     __asm__ volatile("memw" ::: "memory");etx.done=true;
-    vTaskDelete(NULL);
 }
+static void etx_feed(void *unused){(void)unused;etx_play();vTaskDelete(NULL);}
 /* hop_slot: the last packet before the next retune. */
 static int64_t etx_hop_time(void){return etx.epoch+(int64_t)etx.hop_slot*ELRS_SEND_PERIOD_US+ELRS_TX_HOP_US;}
 static void etx_arm(void){int64_t wait=etx_hop_time()-esp_timer_get_time();(void)esp_timer_start_once(etx_timer,wait<1?1:wait);}

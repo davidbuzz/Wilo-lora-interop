@@ -31,6 +31,7 @@ static struct {unsigned bytes;bool automatic,hop,fly;int64_t change_at;} elrs; /
 static void elrs_fly_packet(const uint8_t *,int64_t);
 static void elrs_watch(bool);
 static unsigned elrs_gaps,elrs_restarts,elrs_nudges;
+static volatile bool elrs_replying; /* elrs_reply.h has the radio */
 static elrs_link_t elrs_link;
 static const uint8_t *elrs_saved_uid(void);
 static portMUX_TYPE elrs_lock=portMUX_INITIALIZER_UNLOCKED;
@@ -57,9 +58,21 @@ IRAM_ATTR static void elrs_block(const modem_iq_t *in,unsigned n){
     }
 }
 static unsigned elrs_cores=1;
+#if CONFIG_ESP_SDR_BOOT_FOLLOW
+static int64_t elrs_first_began,elrs_last_began;
+#endif
 /* The same with the whole receiver on its own core. */
 IRAM_ATTR static void elrs_raw(const uint32_t *words,unsigned first,unsigned count){
     static unsigned turn,odd;
+#if CONFIG_ESP_SDR_BOOT_FOLLOW
+    /* After a pause to send, the sample count goes on as if it had not stopped. */
+    int64_t began=modem_ring_began;
+    if(began!=elrs_last_began){
+        if(elrs_first_began){elrs_samples=(uint32_t)(began-elrs_first_began)*4u;odd=0;lora_rx_discontinuity();}
+        else elrs_first_began=began;
+        elrs_last_began=began;
+    }
+#endif
     odd+=count;elrs_samples+=odd/4;odd&=3;uint32_t s=elrs_samples;
     lora_rx_raw(words,first,count);
     if(!(++turn&1u)){
@@ -154,6 +167,9 @@ static bool elrs_listen(void){
     if(hop){
         elrs_calibrate();set_rf_freq_offset(0,frequency_mhz,0);
         elrs_epoch=esp_timer_get_time();elrs_samples=0;elrs_gap_seen=false;elrs_unsettle();elrs_gaps=elrs_restarts=elrs_nudges=0;
+#if CONFIG_ESP_SDR_BOOT_FOLLOW
+        elrs_first_began=0;
+#endif
         elrs_mhz=frequency_mhz;elrs_tune_max=elrs_late_max=0;elrs_report_at=0;elrs_link_start(&elrs_link,elrs.bytes);
         if(elrs.fly)elrs_link_bind(&elrs_link,elrs_saved_uid());
     }
@@ -190,7 +206,7 @@ static void elrs_hop_frame(const uint8_t *p,unsigned wrong,uint32_t samples,cons
 }
 static void elrs_hop_poll(void){
     if(elrs_gap_seen){elrs_gap_seen=false;elrs_gaps++;if(!elrs.fly)reply("ELRSGAP\n");}
-    if(!modem_ring_running()){ /* it stops itself when it loses track of the samples */
+    if(!modem_ring_running() && !elrs_replying){ /* it stops itself when it loses track of the samples */
         lora_rx_discontinuity();elrs_unsettle();elrs_restarts++;
         (void)modem_ring_start(modem_node,1,true);
     }

@@ -95,7 +95,9 @@ static bool elrs_save(void){
 }
 static bool elrs_bound(void){return elrs_saved.bound;}
 static void elrs_fly_pause(void){elrs_fly_at=esp_timer_get_time()+ELRS_AGAIN_US;}
+static void elrs_reply_heard(const uint8_t *p);
 static void elrs_fly_packet(const uint8_t *p,int64_t at){
+    if((p[0]&3u)==0)elrs_reply_heard(p);
     const elrs_link_t *l=&elrs_link;
     elrs_rc_slot(&elrs_rc,l->count);
     if((p[0]&3u)==0 && l->state==ELRS_TRACK &&

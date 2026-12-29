@@ -232,6 +232,7 @@ static void modem_dac_pulse(unsigned clock,unsigned mode,unsigned hold_ms,unsign
 #include "elrs_rx.h"
 #include "elrs_fly.h"
 #include "elrs_tx.h"
+#include "elrs_reply.h"
 static bool modem_listen(void){
     prepare_rx();s_loaded_words=0;
     if(modem_lora){

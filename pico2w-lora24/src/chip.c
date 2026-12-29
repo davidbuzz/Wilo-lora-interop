@@ -266,16 +266,72 @@ CYW_SHARED(uint16_t, pieces[PLAN_SLOTS * PLAN_PIECES]);
 CYW_SHARED(plan_t, plan[PLAN_SLOTS]);
 CYW_SHARED(uint32_t, playing) = ~0u;    /* the slot in work */
 static uint32_t slot_start, planned_mhz;
-static int planned_dbm;
+static int planned_dbm, planned_gain;
 
-CYW_CALL(int, plan_start, int dbm) {
+CYW_CALL(int, plan_start, int dbm, uint32_t gain) {
     on = false;
+    if (cyw_radio_tune(2441) < 0)
+        return CYW_E_TUNE;
+    cyw_radio_gain_narrow(planned_gain = gain);
+    cyw_radio_listen();
+    cyw_radio_zero();
     cyw_radio_capture_stop();
     tones_load(TONES_ELRS);
     planned_dbm = dbm, planned_mhz = 0, playing = ~0u;
     slot_start = cyw_cycles() + 50000 * US;     /* the Pico fills the first slots */
     planned = true;
     return CYW_OK;
+}
+
+static uint32_t back_from;      /* listening ended then */
+
+static void plan_tune(uint32_t mhz) {
+    if (mhz == planned_mhz)
+        return;
+    uint32_t t = cyw_cycles();
+    planned_mhz = mhz;
+    if (cyw_radio_tune(mhz) < 0)
+        health.hop_errors++, planned_mhz = 0;
+    t = (cyw_cycles() - t) / US;
+    health.hops++;
+    if (t > health.hop_worst)
+        health.hop_worst = t;
+}
+
+/* Listens from now to the end of the slot's packet, then puts the tones back */
+static void plan_receive(uint32_t mhz, uint32_t start) {
+    plan_tune(mhz);
+    cyw_radio_gain_narrow(planned_gain);
+    cyw_radio_listen();
+    cyw_wait_us(5);
+    half = true;
+    at = (cyw_radio_newest() - 20) % RING;
+    number += 1000;             /* so the Pico sees the gap */
+    part = 0;
+    while ((int32_t)(cyw_cycles() - (start + (PLAN_COUNT + 10) * US)) < 0) {
+        while ((cyw_radio_newest() - (at + LONG) - 4) % RING >= RING - LONG - 8) {
+        }
+        down_half(at, b.iq + 2 * PART * part);
+        part_done();
+    }
+    back_from = cyw_cycles();
+    cyw_radio_capture_stop();
+    for (int k = SAMPLES / PART + (SAMPLES / PART - part) % (SAMPLES / PART); k; k--) { /* push the end through */
+        memset(b.iq + 2 * PART * part, 0x80, 2 * PART);
+        part_done();
+    }
+    uint32_t t = cyw_cycles();
+    REG32(MAC_SAMPLE_ADDR) = 0;
+    for (const uint32_t *w = words; w < words + 8192; w += 8) {
+        uint32_t c = w[0], d = w[1], e = w[2], f = w[3];
+        REG32(MAC_SAMPLE_DATA) = c, REG32(MAC_SAMPLE_DATA) = d, REG32(MAC_SAMPLE_DATA) = e, REG32(MAC_SAMPLE_DATA) = f;
+        c = w[4], d = w[5], e = w[6], f = w[7];
+        REG32(MAC_SAMPLE_DATA) = c, REG32(MAC_SAMPLE_DATA) = d, REG32(MAC_SAMPLE_DATA) = e, REG32(MAC_SAMPLE_DATA) = f;
+    }
+    t = (cyw_cycles() - t) / US;
+    if (t > health.load)
+        health.load = t;
+    health.received++;
 }
 
 static void plan_slot(void) {
@@ -292,18 +348,17 @@ static void plan_slot(void) {
         health.missed++;
         return;
     }
-    if (p.send) {
-        if (p.mhz != planned_mhz) {
-            uint32_t t = cyw_cycles();
-            planned_mhz = p.mhz;
-            if (cyw_radio_tune(p.mhz) < 0)
-                health.hop_errors++, planned_mhz = 0;
-            t = (cyw_cycles() - t) / US;
-            health.hops++;
-            if (t > health.hop_worst)
-                health.hop_worst = t;
-        }
+    if (p.what == PLAN_RECEIVE)
+        plan_receive(p.mhz, start);
+    if (p.what == PLAN_SEND) {
+        plan_tune(p.mhz);
         cyw_radio_power(planned_dbm);
+        if (back_from) {
+            uint32_t t = (cyw_cycles() - back_from) / US;
+            if (t > health.back)
+                health.back = t;
+            back_from = 0;
+        }
         while ((int32_t)(cyw_cycles() - (start - 45 * US)) < 0) {
         }
         uint16_t *q = pieces + s % PLAN_SLOTS * PLAN_PIECES;

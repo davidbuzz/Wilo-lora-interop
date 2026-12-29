@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Test 9: counts what the ESP32-S3 (s3-follow) receives of the Pico 2 W's hopping sender (lora_hop_tx).
+"""Tests 9 and 9a: counts what the ESP32-S3 (s3-follow) receives of the Pico 2 W's hopping sender (lora_hop_tx), and
+its answers. The S3 gives up 1 packet in 15 to answer, so 93% is all of them.
 usage: s3_follow_test.py [seconds]
 Restarts the S3 and only listens to both boards: nothing is sent to either."""
 import glob, re, sys, time
@@ -18,4 +19,6 @@ want = span * 1e6 / 6666 * (15 / 16 - 1 / 320)      # without the empty slot and
 print("following from %.1f s after the restart; %d of %.0f stick packets in %.1f s, %.1f%%; quality %d to %d%%; failsafes %d" % (
     live[0][0] / 1000, y[4] - x[4], want, span, 100 * (y[4] - x[4]) / want, min(r[3] for r in live[5:]), max(r[3] for r in live), y[5] - x[5]))
 print("dropped samples %d, receiver restarts %d, oscillator corrections %d; throttle %s, arm %s" % (*y[6:9], {r[11] for r in live}, {r[13] for r in live}))
+answers = [m[1].split() for m in re.finditer(r"ELRSREPLY ([-\d ]+)\r?\n", a.replace(b"\0", b"").decode(errors="replace"))]
+if answers: print("answers sent %s, confirmed by the Pico %s, not sent %s; least time to spare %d us" % (answers[-1][0], answers[-1][1], answers[-1][3], min(int(r[8]) for r in answers)))
 print("\n".join(b.decode(errors="replace").splitlines()[-2:]))

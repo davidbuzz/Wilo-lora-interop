@@ -27,6 +27,7 @@
 #define MEMW() __asm__ volatile("memw" ::: "memory")
 static volatile unsigned requested,busy;
 static volatile unsigned generation;
+volatile int64_t modem_ring_began;
 static unsigned node_id;
 static unsigned rate=6,capture_units;
 static modem_ring_unit_t captured[3];
@@ -172,7 +173,7 @@ HOT static void run(void) {
     uint32_t saved=REG_READ(OWNER),ctrl=0x00024000u|(rate==1?BIT(15):rate==6?BIT(16):0);
     unsigned irq=portSET_INTERRUPT_MASK_FROM_ISR();
     REG_WRITE(CTRL,0);REG_WRITE(0x60033d90u,0x000c2040u);
-    REG_WRITE(CTRL,ctrl);select_bank(saved,base);REG_WRITE(CTRL,ctrl|BIT(31));
+    REG_WRITE(CTRL,ctrl);select_bank(saved,base);REG_WRITE(CTRL,ctrl|BIT(31));modem_ring_began=esp_timer_get_time();
     unsigned epoch=esp_cpu_get_cycle_count(),w0=REG_READ(INDEX)&MASK;
     unsigned expected=(w0-256u)&MASK,b=base;bool prepared=false;
     for(unsigned unit=0;;unit++) {

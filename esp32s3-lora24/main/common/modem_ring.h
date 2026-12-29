@@ -10,6 +10,7 @@ typedef struct {uint32_t bank,first,count,index;} modem_ring_unit_t;
 bool modem_ring_init(void);
 bool modem_ring_start(uint8_t node,int mix_sign,bool conjugate);
 bool modem_ring_running(void);
+extern volatile int64_t modem_ring_began; /* esp_timer's time of the first sample since the last start */
 bool modem_ring_stop(void);
 bool modem_ring_decoder_sink(modem_block_fn);
 bool modem_ring_decoder_reset(void (*)(void));

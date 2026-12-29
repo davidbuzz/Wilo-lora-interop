@@ -37,7 +37,7 @@ static void boot_listen_start(void){
 static void boot_listen_start(void){
     burst_serial_use(BURST_SERIAL_UART);
     memcpy(elrs_saved.uid,"\x39\x85\x57\x9d",4);elrs_saved.invert=1;elrs_saved.output=0;elrs_saved.bound=1;
-    elrs_show_until=INT64_MAX;
+    elrs_show_until=INT64_MAX;elrs_reply_start();
 }
 #else
 static void boot_listen_start(void){}

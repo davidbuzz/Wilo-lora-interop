@@ -51,3 +51,12 @@ static bool elrs_send_packet(const elrs_send_t *s,uint32_t count,uint8_t p[8]){
     const uint16_t crc=elrs_crc(p,7,head,seed,14,0x2e57);
     p[0]|=crc>>8<<2;p[7]=crc;return true;
 }
+/* The receiver's answer, for the empty slot. Type, checksum and place of the link quality are meant to be
+ * those of ExpressLRS's link statistics; this has not been compared with a real receiver's.
+ * data: signal, signal 2, link quality, SNR, and here a running number. */
+static void elrs_reply_packet(const uint8_t uid[4],const uint8_t data[5],uint8_t p[8]){
+    const uint16_t seed=((uint16_t)(uid[2]<<8|uid[3])^ELRS_VERSION)&0x3fffu;
+    p[0]=3;p[1]=1;memcpy(p+2,data,5);
+    const uint16_t crc=elrs_crc(p,7,3,seed,14,0x2e57);
+    p[0]|=crc>>8<<2;p[7]=crc;
+}

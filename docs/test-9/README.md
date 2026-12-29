@@ -23,6 +23,9 @@ WHAT=FOLLOW esp32s3-lora24/build-listen.sh /dev/ttyUSB0  # S3: builds, then repl
 # or, without building: esptool --chip esp32s3 -p /dev/ttyUSB0 write-flash 0x10000 esp32s3-lora24/firmware/s3-follow/esp_sdr.bin
 ```
 
+These files now also contain [Test 9a](../test-9a/README.md): the S3 answers, which costs it 1 packet in 15, and the Pico's LED
+needs those answers. The figures above are from before that.
+
 After that they need only power. The S3 cycles red, green, blue while it follows, and the Pico's green LED is on while
 the S3 should show green. Confirmed by the owner's eye, 2026-12-29: both boards go green together. When the S3 loses the Pico, it blinks red.
 
