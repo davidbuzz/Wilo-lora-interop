@@ -1,6 +1,3 @@
-[submodule "ardupilot"]
-	path = ardupilot
-	url = https://github.com/ArduPilot/ardupilot
 [submodule "external/pico-sdk"]
 	path = external/pico-sdk
 	url = https://github.com/raspberrypi/pico-sdk

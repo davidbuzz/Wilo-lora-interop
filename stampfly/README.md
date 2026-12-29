@@ -1,14 +1,15 @@
 # ArduPilot on the M5Stack Stamp Fly
 
-`../ardupilot` is ArduPilot with our edits, as a git submodule with its own history (branch `stampfly-elrs`).
-Our commits there are not on any server. `ardupilot-patches/` holds the same edits as patch files, so this
-repository alone is enough to rebuild that branch:
+The scripts here work on `../ardupilot`, a separate clone of ArduPilot that git ignores. Our changes to it are the patch files
+in `ardupilot-patches/`; they and the public ArduPilot commit in `ardupilot-patches/BASE` are enough to make it. From this folder:
 
-    git submodule update --init ardupilot        # fails to find our commit on a fresh clone; that is expected
-    cd ardupilot
+    git clone https://github.com/ArduPilot/ardupilot ../ardupilot
+    cd ../ardupilot
     git checkout -b stampfly-elrs $(cat ../stampfly/ardupilot-patches/BASE)
     git am ../stampfly/ardupilot-patches/*.patch
     git submodule update --init --recursive
+
+After a commit there, run `patches.sh` and commit the patch files here: nothing else keeps it.
 
 | Script | Use |
 |---|---|
