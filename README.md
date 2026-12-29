@@ -7,19 +7,29 @@ Two-way LoRa and ExpressLRS at 2.4 GHz in software, using a Wi-Fi chip's raw rad
 3. **Interop**: the two boards work with each other, and with other makers' equipment that has real LoRa chips. The aim is
    100% compatibility with the published standards. Two of our own boards agreeing with each other does not prove that.
 
+| ESP32-S3-DevKitM-1 | Raspberry Pi Pico 2 W (RP2350) | RadioMaster TX16S MK3 |
+|:---:|:---:|:---:|
+| <img src="docs/images/esp32-s3-devkitm-1.png" alt="ESP32-S3-DevKitM-1 development board" height="240"> | <img src="docs/images/pico-2-w.png" alt="Raspberry Pi Pico 2 W board" height="240"> | <img src="docs/images/tx16s-mk3.jpg" alt="RadioMaster TX16S MK3 radio transmitter" height="240"> |
+| Our firmware, no LoRa chip | Our firmware, no LoRa chip | Unmodified ExpressLRS 3.6.3, real LoRa chip (LR1121) |
+
+<sub>The pictures belong to their makers and show the models used here, not our own units:
+[Espressif](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitm-1/user_guide.html),
+[Raspberry Pi](https://github.com/raspberrypi/documentation/tree/master/documentation/asciidoc/microcontrollers/pico-series/images) (cropped from its pinout drawing),
+[RadioMaster](https://radiomasterrc.com/products/tx16s-mk3-radio-controller). They are not under this project's licence.</sub>
+
 ## Interop: what works with what
 
-As of 2026-12-29. "Pass" means tested on the air **[here]**.
+As of 2026-12-29. "Pass" means tested on the air **[here]**. ✅ marks what passed; no tick means not proven yet.
 
-| | LoRa, SF7 812.5 kHz | ExpressLRS 150 Hz | ExpressLRS 250 Hz | ExpressLRS 500 Hz |
-|---|---|---|---|---|
-| S3 to Pico 2 W | Pass (Test 5) | Pass (Test 7) | Not tested | Not written |
-| Pico 2 W to S3 | Pass (Test 5) | Pass (Test 9) | Not tested | Not written |
-| RadioMaster TX16S MK3 to S3 | - | Pass (Test 10) | Pass (Test 10) | Not written |
-| S3 answers the TX16S | - | Pass (Test 10) | Sent, not confirmed on the radio | Not written |
-| TX16S to Pico 2 W | - | Pass (Tests 8, 10) | Pass (Test 10) | Not written |
-| Pico 2 W answers the TX16S | - | Written, not tested | **Not working yet**: 0.16 ms too late | Not written |
-| Our boards as transmitter, to a genuine ExpressLRS receiver | - | Not tested | Not written | Not written |
+| | Works | LoRa, SF7 812.5 kHz | ExpressLRS 150 Hz | ExpressLRS 250 Hz | ExpressLRS 500 Hz |
+|---|---|---|---|---|---|
+| S3 to Pico 2 W | ✅ LoRa ✅ 150 | Pass (Test 5) | Pass (Test 7) | Not tested | Not written |
+| Pico 2 W to S3 | ✅ LoRa ✅ 150 | Pass (Test 5) | Pass (Test 9) | Not tested | Not written |
+| RadioMaster TX16S MK3 to S3 | ✅ 150 ✅ 250 | - | Pass (Test 10) | Pass (Test 10) | Not written |
+| S3 answers the TX16S | ✅ 150 | - | Pass (Test 10) | Sent, not confirmed on the radio | Not written |
+| TX16S to Pico 2 W | ✅ 150 ✅ 250 | - | Pass (Tests 8, 10) | Pass (Test 10) | Not written |
+| Pico 2 W answers the TX16S | | - | Written, not tested | **Not working yet**: 0.16 ms too late | Not written |
+| Our boards as transmitter, to a genuine ExpressLRS receiver | | - | Not tested | Not written | Not written |
 
 A Semtech SX1280 has not been tried.
 
