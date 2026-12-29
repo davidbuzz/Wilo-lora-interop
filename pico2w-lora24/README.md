@@ -53,7 +53,7 @@ The green LED lights for 200 ms when a frame is sent and for 40 ms when a good o
 ## Build and test
 
 ```sh
-./build.sh                     # needs ~/pico2w-lora: pico-sdk 2.3.1 and cyw43-fun 50e9d8e
+./build.sh                     # uses ../external: pico-sdk 2.3.1 and cyw43-fun 50e9d8e; builds in ../out
 python3 tests/test_host.py     # on the PC: the same C code with a simulated radio, and against the S3's code
 python3 tests/air_both.py 100  # over the air: lora_trx against the S3
 ```

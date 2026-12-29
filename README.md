@@ -1,26 +1,63 @@
-# 2.4 GHz LoRa on ordinary Wi-Fi hardware
+# Wilo-lora-interop: 2.4 GHz LoRa on ordinary Wi-Fi chips
 
-Goal: two-way LoRa at 2.4 GHz in software, using a Wi-Fi chip's raw radio path instead of a LoRa chip.
-It must be compatible with the Semtech SX1280.
+Two-way LoRa and ExpressLRS at 2.4 GHz in software, using a Wi-Fi chip's raw radio path instead of a LoRa chip. One project, three parts:
 
-Notes as of 2026-12-28. Each claim is marked by how it is known:
+1. **ESP32-S3** ([esp32s3-lora24](esp32s3-lora24/)): sends and receives on its own Wi-Fi radio.
+2. **Raspberry Pi Pico 2 W** ([pico2w-lora24](pico2w-lora24/)): the same on its CYW43439 Wi-Fi chip.
+3. **Interop**: the two boards work with each other, and with other makers' equipment that has real LoRa chips. The aim is
+   100% compatibility with the published standards. Two of our own boards agreeing with each other does not prove that.
+
+## Interop: what works with what
+
+As of 2026-12-29. "Pass" means tested on the air **[here]**.
+
+| | LoRa, SF7 812.5 kHz | ExpressLRS 150 Hz | ExpressLRS 250 Hz | ExpressLRS 500 Hz |
+|---|---|---|---|---|
+| S3 to Pico 2 W | Pass (Test 5) | Pass (Test 7) | Not tested | Not written |
+| Pico 2 W to S3 | Pass (Test 5) | Pass (Test 9) | Not tested | Not written |
+| RadioMaster TX16S MK3 to S3 | - | Pass (Test 10) | Pass (Test 10) | Not written |
+| S3 answers the TX16S | - | Pass (Test 10) | Sent, not confirmed on the radio | Not written |
+| TX16S to Pico 2 W | - | Pass (Tests 8, 10) | Pass (Test 10) | Not written |
+| Pico 2 W answers the TX16S | - | Written, not tested | **Not working yet**: 0.16 ms too late | Not written |
+| Our boards as transmitter, to a genuine ExpressLRS receiver | - | Not tested | Not written | Not written |
+
+A Semtech SX1280 has not been tried.
+
+## What is where
+
+| Folder | |
+|---|---|
+| `esp32s3-lora24/` | ESP32-S3 firmware, its tests and ready-made images |
+| `pico2w-lora24/` | Pico 2 W firmware, its tests and ready-made images |
+| `docs/` | One page per test, with its logs |
+| `tests/`, `tools/` | Tests and tools that are not for one board, and the ExpressLRS reference decoder |
+| `captures/` | Radio recordings |
+| `stampfly/`, `ardupilot/` (submodule) | The Stamp Fly receiver and ArduPilot |
+| `classic-listener/`, `firmware-esp-sdr-classic/` | Classic ESP32 as an independent listener |
+| `external/` (submodules) | Pico SDK 2.3.1 and cyw43-fun `50e9d8e` |
+| `out/` | Everything that is built. Not in git |
+
+## Building
+
+```sh
+git submodule update --init external/pico-sdk external/cyw43-fun
+git -C external/pico-sdk submodule update --init --depth 1
+pico2w-lora24/build.sh                       # Pico 2 W
+WHAT=FOLLOW esp32s3-lora24/build-listen.sh   # ESP32-S3, the ExpressLRS receiver
+```
+
+Needed from outside this repository:
+
+- **Pico 2 W:** CMake, Ninja and the ARM compiler `arm-none-eabi-gcc` (system packages).
+- **ESP32-S3:** ESP-IDF at commit `25fe69f946311abdaf9ad56591f25fedbc20ac98` exactly, expected in `~/esp/esp-idf-25fe69f`
+  with its tools in `~/esp/espressif-tools`. `IDF_PATH` and `IDF_TOOLS_PATH` change that.
+
+## About the claims below
 
 - **[here]** seen on this machine
 - **[source]** read in the linked project's own documents, not reproduced here
 - **[reported]** from earlier research notes, not re-checked
 - **[calc]** worked out from the other numbers
-
-## Where things stand
-
-| | |
-|---|---|
-| ESP32-S3 transmit | **Works on the air** at 812.5 and 1625 kHz, checked with a classic ESP32 as receiver |
-| ESP32-S3 receive | **Works on the air**: reads packets from a real ExpressLRS transmitter (LR1121 chip) |
-| SX1280 compatibility | Matches on paper and in simulation, **untested against a real chip** |
-| Speed check on a real ESP32-S3 | Passed at both SX1280 bandwidths; 1625 kHz receive has only 10% to spare |
-| Real LoRa chip to test against | RadioMaster XR4 (LR1121) available, needs a test firmware |
-| Chat between two boards | Needs a second board |
-| Non-ESP32 version | Research only. MediaTek MT7922 is the best candidate |
 
 ## Tests
 
@@ -33,7 +70,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 - [Test 8](docs/test-8/README.md), 2026-12-29, **pass**: the Pico 2 W finds a real RadioMaster TX16S MK3 by itself from power-up, follows it over all 80 channels, receives over 99.9% of its packets and reads its sticks.
 - [Test 9](docs/test-9/README.md), 2026-12-29, the Pico 2 W sends as a hopping ExpressLRS transmitter from power-up: **pass**. The ESP32-S3 received 100% of it, but only with the Pico's ID built in: **failed** as a receiver for any transmitter.
 - [Test 9a](docs/test-9a/README.md), 2026-12-29, **pass between our own boards, not yet compatible with real ExpressLRS equipment**: full bi-directional LoRa + ELRS + hopping between Pico 2 W and ESP32-S3. The S3 answers in ExpressLRS's empty slot, 9 to 10 times a second, and the Pico 2 W confirms every answer.
-- [Test 10](docs/test-10/README.md), started 2026-12-29, **in progress**: interop with the TX16S. Both boards find and follow the real radio by themselves; answering it is still to come.
+- [Test 10](docs/test-10/README.md), started 2026-12-29, **in progress**: interop with the TX16S. At 150 Hz both boards follow the real radio and it accepts the S3's answers. At 250 Hz both follow it; answers and 500 Hz are not finished.
 
 ## Running on power alone
 

@@ -25,8 +25,8 @@ Distance not recorded.
 | Lost samples | none |
 | Samples at full scale in the bursts | 3 to 26%: too strong, use less gain |
 
-Run again: `python3 keyed_test.py out.npy 2`. The recording (16 MB) is not in this folder; it is
-`~/pico2w-lora/captures/2026-12-29-s3-keyed-2439.5MHz-250k.npy`.
+Run again: `python3 keyed_test.py out.npy 2`. The recording (16 MB) is
+[captures/2026-12-29-s3-keyed-2439.5MHz-250k.npy](../../captures/2026-12-29-s3-keyed-2439.5MHz-250k.npy).
 
 **What this does not show:** nothing was decoded. 250 kS/s is less than the signal's 812.5 kHz, so the Pico saw only a
 slice of each chirp.
@@ -39,7 +39,7 @@ slice of each chirp.
   [cyw43-fun](https://github.com/MakerClassCZ/cyw43-fun) `50e9d8e`. Receive only.
 - **S3:** the dev board with the firmware left on it from Test 4. It is bound to an ExpressLRS radio, which turns its
   beacon off and makes `CHAT` start with inverted IQ. The binding was kept; `CHAT` was used to send.
-- Sources, Pico SDK 2.3.1 and tools are in `~/pico2w-lora`, outside this repository. `pico2w/build.sh` builds it there.
+- cyw43-fun and Pico SDK 2.3.1 are submodules in `external/`. The `sdr` example is built from cyw43-fun.
 
 ## Steps 2 to 4: receive, transmit, both (pass, 2026-12-29)
 

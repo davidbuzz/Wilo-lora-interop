@@ -3,7 +3,7 @@
 Seconds 0-2 silent, 2-6 one message per second, 6-8 silent. usage: keyed_test.py OUT.npy [pico gain 0-7]"""
 import glob, os, sys, time, threading
 import numpy as np, serial
-sys.path.insert(0, os.path.expanduser("~/pico2w-lora/cyw43-fun/examples/sdr"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../external/cyw43-fun/examples/sdr"))
 from rtl_tcp import Radio, RATE
 gain = sys.argv[2] if len(sys.argv) > 2 else "2"
 s = serial.Serial(); s.port = glob.glob("/dev/serial/by-id/usb-Silicon*")[0]; s.baudrate = 2000000; s.timeout = .3

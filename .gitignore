@@ -7,3 +7,4 @@ sdkconfig.old
 esp32s3-lora24/.tmp/
 esp32s3-lora24/.cache/
 stampfly/elrs_receiver/binding.h
+/out/
