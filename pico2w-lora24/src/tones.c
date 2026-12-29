@@ -3,6 +3,7 @@
 #include <math.h>
 
 static uint8_t start_of[TONES][PHASES];
+unsigned tone_words = TONE_WORDS;
 /* Turns per sample * 2^32 of tone k. The tones are the middles of 32 equal parts of the channel. */
 static uint32_t tone_step(unsigned k, int offset) {
     /* MHz = offset/10 + 0.8125*(2k-31)/64, over 40 */
@@ -16,14 +17,14 @@ void tones_make(uint32_t *words, int offset, int amplitude) {
         wave[i] = lroundf(amplitude * cosf(i * 6.28318531f / 1024));
     for (unsigned k = 0; k < TONES; k++) {
         uint32_t step = tone_step(k, offset);
-        for (unsigned i = 0; i < 2 * TONE_WORDS; i++) {
-            uint32_t p = (step * (i % TONE_WORDS) + (1u << 21)) >> 22;
+        for (unsigned i = 0; i < 2 * tone_words; i++) {
+            uint32_t p = (step * (i % tone_words) + (1u << 21)) >> 22;
             int re = wave[p & 1023], im = wave[(p - 256) & 1023];
-            words[k * 2 * TONE_WORDS + i] = (uint32_t)re << 16 | (im & 0xffff);
+            words[k * 2 * tone_words + i] = (uint32_t)re << 16 | (im & 0xffff);
         }
         for (unsigned p = 0; p < PHASES; p++) {
             uint32_t best = ~0u;
-            for (unsigned o = 0; o < TONE_STARTS; o++) {
+            for (unsigned o = 0; o < tone_words - PIECE + 1; o++) {
                 /* phase in the middle of the piece */
                 int32_t d = step * o + step / 2 * (PIECE - 1) - p * (0x80000000u / (PHASES / 2));
                 uint32_t e = d < 0 ? 0u - (uint32_t)d : (uint32_t)d;
@@ -82,7 +83,7 @@ static unsigned make(uint16_t *to, unsigned most, const frame_t *f, int offset, 
         shift += step;
         unsigned p = (middle + 0x80000000u / PHASES) / (0x80000000u / (PHASES / 2)) % PHASES;
         /* The two copies in turn: a piece with the last word of the one before would be cut there */
-        to[n] = (tone * 2 + (n & 1)) * TONE_WORDS + start_of[tone][p];
+        to[n] = (tone * 2 + (n & 1)) * tone_words + start_of[tone][p];
         before = phase;
     }
     return n;

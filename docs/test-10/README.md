@@ -1,13 +1,13 @@
 # Test 10: interop with the TX16S
 
-**Status: in progress.** Started 2026-12-29. 150 packets a second passes with the S3. The test is done when both the S3 and
-the Pico 2 W have a two-way link with the TX16S at 150, 250 and 500.
+**Status: successful.** 2026-12-29. The S3 and the Pico 2 W each have a two-way link with the TX16S at 150, 250 and 500
+packets a second. For every "answers" below, the owner saw C on the TX16S while only that board answered.
 
 | | S3 receives | S3 answers | Pico 2 W receives | Pico 2 W answers |
 |---|---|---|---|---|
-| 150 | **Pass** | **Pass** | **Pass** | Not yet |
-| 250 | **Pass** | Sent, not confirmed on the radio | **Pass** | Not working: too late |
-| 500 | Not yet | Not yet | Not yet | Not yet |
+| 150 | **Pass** | **Pass** | **Pass** | **Pass** |
+| 250 | **Pass** | **Pass** | **Pass** | **Pass** |
+| 500 | **Pass** | **Pass** | **Pass** | **Pass** |
 
 Model Match on and off, and the S3's gain: **pass**, below. The steps are at 150 unless they say otherwise.
 
@@ -19,7 +19,7 @@ TX16S MK3. Our own two boards agreeing with each other does not count: that hid 
 | 1. S3 receives | From power-up, no ID built in, it finds the TX16S, learns its hops and follows | **Pass** |
 | 2. Pico 2 W receives | The same, with the firmware changed since Test 8 | **Pass** |
 | 3. Right I/Q direction | Senders and answers use the direction ExpressLRS uses for their ID | **S3: pass**, the TX16S accepts its answers. As a transmitter (Tests 6, 9): corrected, not proven |
-| 4. Model Match | Both boards follow the TX16S with Model Match on | **Pass**: both boards follow, and the S3 takes its model number from the radio |
+| 4. Model Match | Both boards follow the TX16S with Model Match on | **Pass**: both boards follow, and both take their model number from the radio |
 | 5. Standard answers | Every field and the telemetry ratio as in the source; checked on a PC against ExpressLRS's own code | **Pass**; the signal strength is approximate |
 | 6. Both ways | The TX16S shows telemetry from the S3, with right values | **Connects: pass.** Values not checked yet |
 
@@ -30,12 +30,12 @@ Read by the owner from the TX16S's ExpressLRS page (SYS, Apps, ExpressLRS) on 20
 | Setting | Value | What it means for these tests |
 |---|---|---|
 | Version | v3.6.3 FCC915 | The version of the source we compare with |
-| Packet Rate | 150 2.4G | The only rate our boards support |
+| Packet Rate | 150 2.4G | At the start; later 250 and 500 too |
 | Telem Ratio | 1:16 (281bps) | One slot in 16 is for the receiver's answer; agrees with the rate we measured |
 | Switch Mode | Wide | Received by both boards; the PC check covers both modes |
 | Antenna Mode | Gemini | See below |
 | Link Mode | Normal | |
-| Model Match | Off (ID:0) | **So step 4 has not been tested on air** |
+| Model Match | Off (ID:0) | At the start; switched on for step 4 |
 | TX Power | 10mW Dyn | Dynamic power, 10 mW at most |
 
 The page also lists VTX Administrator, WiFi Connectivity, Backpack, BLE Joystick and Bind, with no values shown.
@@ -155,10 +155,40 @@ Both search 150 first, for 10 s.
 ### Answers at 250
 
 - **S3:** followed for 24 s while answering: 387 answers sent, 1 not sent, 218.6 packets a second, quality 92 to 93%, no failsafe.
-  Whether the TX16S accepts them (C on its screen) has not been confirmed yet.
-- **Pico 2 W:** sends none. It is ready about 0.16 ms after the answer should begin, so the chip gives up each one. Most of
-  the time, 0.56 ms, goes into loading the stored tones.
+  The owner saw C on the TX16S while only the S3 answered.
+- **Pico 2 W:** 3666 answers sent in 234 s, none late, 0.12 to 0.18 ms to spare, 98 to 100% of the packets received. The
+  owner saw C while the S3 was held in reset. At first it was 0.16 ms too late: loading the stored tones took 0.56 ms.
+  They are now half as long and take 0.28 ms. `/bind` makes it answer the radio it follows, also after a power cycle.
+- **Model Match with the Pico:** on, the TX16S showed "model mismatch", as it should for a receiver without its number.
+  Off, the message went and the sticks came through.
+  At 150, switched off and on again while connected: the Pico received number 0, saved it in its flash, matched from then on,
+  and the sticks came through with Model Match on.
 - The two extra up-chirps at SF6 both carry the value 1: read from raw recordings of the TX16S, all 8 packets.
+
+### 500
+
+`500 2.4G`, telemetry 1:16, Model Match on, radio lying still.
+
+- **S3:** followed after 21.4 s, about 341 packets a second, quality about 73%, no failsafe; 1099 answers sent, 1 not sent.
+  The quality is lower because it needs about 4.6 ms around each answer and gives up the packets in that time; at
+  ExpressLRS's usual ratio for 500, 1:128, it would lose far fewer (not tried). In the first 10 s the quality was only
+  about 42%. It recovered by itself; the cause is not known.
+- **Pico 2 W:** 6688 answers sent, none late, 0.09 to 0.14 ms to spare, quality 92 to 100%. The gap between packets is too
+  short, so it stops listening 0.14 ms before the end of the packet before an answer. That part holds only check bits.
+
+### Answers at 150 from the Pico 2 W
+
+At first none went out: preparing one takes 13 ms, and it was started only 12 to 16 ms ahead. It now starts 20 to 24 ms
+ahead at this rate. Then 546 answers in 60 s, 6 late at the start and none after that, 100% of the packets received.
+
+### The coding at 500, and the bits left over
+
+Worked out from raw recordings of the TX16S:
+
+- 4/6 is the 4/8 code without its last two check bits: check 1 = d0^d1^d2, check 2 = d1^d2^d3. The order of the bits, the
+  Gray code and the whitening are the same. 32 of 32 error-free packets agree with one checksum seed.
+- At 250 and 500 the last symbol has 4 bits to spare. They repeat bits 1 to 4 of the packet's own bit stream. We sent
+  zeros there at first. 150 has spare bits too; those were not examined.
 
 ### What differs, from ExpressLRS's source
 
@@ -171,10 +201,10 @@ Both search 150 first, for 10 s.
 | Number in SYNC | 7 | 6 | 4 |
 
 At SF6 there are two more up-chirps before the payload, and its first 8 symbols carry all their bits.
-The bit layout is the one in `tools/elrs_phy.py`, worked out by the waybeam-sdr project.
+The same at SF5. The bit layout for 150 and 250 is the one in `tools/elrs_phy.py`, worked out by the waybeam-sdr project.
 
-The Pico's code for 250 also passes on a PC: `python3 pico2w-lora24/tests/test_host.py`.
-The Pico's `/rate 150` or `/rate 250` holds one rate; `/rate 0` searches again.
+The Pico's code for 250 and 500 also passes on a PC: `python3 pico2w-lora24/tests/test_host.py`.
+The Pico's `/rate 150`, `/rate 250` or `/rate 500` holds one rate; `/rate 0` searches again.
 
 ## What was wrong
 

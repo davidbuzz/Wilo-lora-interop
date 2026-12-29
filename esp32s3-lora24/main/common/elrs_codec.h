@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * ExpressLRS 2.4 GHz LoRa payloads at SF7 and SF6: the SX1280's long-interleaved 4/8
- * code without a header. 8 bytes are 21 symbols (150 Hz), 13 bytes are 32
+ * ExpressLRS 2.4 GHz LoRa payloads at SF7, SF6 and SF5: the SX1280's long-interleaved 4/8
+ * code without a header, at SF5 4/6: the same without its last two check bits. 8 bytes are 21 symbols (150 Hz), 13 bytes are 32
  * (100 Hz Full). tools/elrs_phy.py is the same decoder for the PC. */
 #pragma once
 #ifndef ELRS_HOT /* IRAM_ATTR where this has to be quick */
@@ -10,15 +10,16 @@
 #include <string.h>
 #define ELRS_SYMBOLS_MAX 32u
 ELRS_HOT static inline unsigned elrs_symbols(unsigned bytes){return 8u+(16u*bytes-40u+6u)/7u;}
-/* The packet rates with 8 bytes, from ExpressLRS_AirRateConfig in ExpressLRS's common.cpp. At SF6 the SX1280 puts two
+/* The packet rates with 8 bytes, from ExpressLRS_AirRateConfig in ExpressLRS's common.cpp. At SF6 and SF5 the SX1280 puts two
  * more up-chirps after the down-chirps, and every symbol of the payload carries all its bits. */
 typedef struct {
     uint16_t hz,period,air;            /* packets a second, us from one to the next, us on the air */
     uint8_t index,sf,symbols,extra,preamble; /* its number in SYNC packets, spreading factor, symbols, extra up-chirps */
 } elrs_rate_t;
-static const elrs_rate_t elrs_rates[]={{150,6666,5868,7,7,21,0,12},{250,4000,3328,6,6,22,2,14}};
+static const elrs_rate_t elrs_rates[]={{150,6666,5868,7,7,21,0,12},{250,4000,3328,6,6,22,2,14},{500,2000,1507,4,5,20,2,12}};
 #define ELRS_EXTRA 1u                   /* what the extra up-chirps carry */
 #define ELRS_RATES (sizeof(elrs_rates)/sizeof(*elrs_rates))
+ELRS_HOT static inline unsigned elrs_code_bits(unsigned sf){return sf==5?6u:8u;}
 /* Returns how many wrong bits were put right. Real packets have few; noise has
  * about 2 for each of the 2*bytes codewords. */
 ELRS_HOT static unsigned elrs_decode_sf(unsigned sf,unsigned count,const uint8_t *symbols,unsigned bytes,uint8_t *out){
@@ -42,16 +43,17 @@ ELRS_HOT static unsigned elrs_decode_sf(unsigned sf,unsigned count,const uint8_t
         0x17,0x23,0x25,0x16,0x23,0x13,0x15,0x23,0x07,0x17,0x17,0x21,0x17,0x23,0x22,0x1f,
         0x27,0x1d,0x1b,0x26,0x1e,0x23,0x25,0x1f,0x17,0x27,0x27,0x1f,0x27,0x1f,0x1f,0x0f};
     static const uint8_t white[13]={0xff,0xfe,0xfc,0xf8,0xf0,0xe1,0xc2,0x85,0x0b,0x17,0x2f,0x5e,0xbc};
-    uint8_t word[26]={0};unsigned at=0,wrong=0;
+    uint8_t word[26]={0};unsigned at=0,wrong=0;const unsigned bits=elrs_code_bits(sf);
     for(unsigned k=0;k<count;k++){
         const unsigned mask=(1u<<sf)-1u;unsigned v=(symbols[k]-1u)&mask,n=sf;
         if(k<8 && sf>6){v=((symbols[k]+1u)&mask)>>2;n=sf-2;} /* only every fourth bin is used */
         v^=v>>1;
-        for(unsigned j=0;j<n && at<16*bytes;j++,at++)if(v>>j&1u)word[at%(2*bytes)]|=0x80u>>at/(2*bytes);
+        for(unsigned j=0;j<n && at<2*bits*bytes;j++,at++)if(v>>j&1u)word[at%(2*bytes)]|=0x80u>>at/(2*bytes);
     }
     memset(out,0,bytes);
     for(unsigned c=0;c<2*bytes;c++){
-        const unsigned found=nearest[word[c]];
+        unsigned found=nearest[word[c]];
+        if(bits==6)for(unsigned k=1;k<4;k++){const unsigned other=nearest[word[c]|k];if(other>>4<found>>4)found=other;} /* any last two */
         wrong+=found>>4;out[c/2]|=(found&15u)<<(c&1u?4:0);
     }
     for(unsigned j=0;j<bytes;j++)out[j]^=white[j];

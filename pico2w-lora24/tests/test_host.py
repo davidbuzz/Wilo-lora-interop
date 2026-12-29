@@ -61,7 +61,7 @@ for k in range(10):
     n = pico.host_elrs_tx(p, inv, ptr(iq), ptr(h)); heads[inv].add(h.tobytes()); y = iq[:80*n].astype(float); y = (y[::2]+1j*y[1::2])/950
     o = chip(channel(y, -2.6e6, .5e6), 4879); out = np.zeros(8, np.uint8); info = np.zeros(2, np.int32)
     good = pico.host_elrs_rx(ptr(o), len(o)//2, inv, ptr(out), ptr(info), 0); check(f"ExpressLRS packet iq={inv}", n == 5869 and good == 1 and bytes(out) == p, f"quality {info[1]}, offset {info[0]} Hz")
-for which, mode, preamble in (0, "150Hz", 12), (1, "250Hz", 14):
+for which, mode, preamble in (0, "150Hz", 12), (1, "250Hz", 14), (2, "500Hz", 12):
     for snr in None, 5, 0, -3:
         good, bad = 0, 0
         for k in range(20):
@@ -70,14 +70,15 @@ for which, mode, preamble in (0, "150Hz", 12), (1, "250Hz", 14):
             o = chip(channel(y, 0, .5e6, rng.uniform(-10, 10), snr), 4879, 60); out = np.zeros(8, np.uint8); info = np.zeros(2, np.int32)
             n = pico.host_elrs_rx(ptr(o), len(o)//2, k & 1, ptr(out), ptr(info), which); good += n == 1 and bytes(out) == p
         print(f"     {mode} at SNR {snr}: {good} of 20, quality {info[1]}, offset {info[0]}"); fails += snr in (None, 5) and good < 19
-for which, mode, preamble, air in (0, "150Hz", 12, 5869), (1, "250Hz", 14, 3328):
+for which, mode, preamble, air in (0, "150Hz", 12, 5869), (1, "250Hz", 14, 3328), (2, "500Hz", 12, 1507):
     for k in range(10):          # the answer, against the reference's own waveform and decoder
         p = bytes(rng.integers(0, 256, 8, dtype=np.uint8)); iq = np.zeros(2*40*5900, np.int16); inv = k & 1
         n = pico.host_elrs_answer(p, inv, ptr(iq), which); y = iq[:80*n].astype(float); y = (y[::2]+1j*y[1::2])/950
         y = y*np.exp(2j*np.pi*2.6e6/FS*np.arange(len(y))); ref = elrs_phy.resample(np.pad(elrs_phy.modulate(p, mode, preamble), 200), elrs_phy.FS, FS)
         if inv: ref = np.conj(ref)
         # place it by the preamble; then symbol by symbol, in quarters, as LoRa leaves the phase between symbols open
-        q = round(FS*(1 << (7-which))/812500/4); w = 40*q; c = np.correlate(ref[:w+8000:8], y[:w:8]); at = 8*int(np.abs(c).argmax()); parts = []
+        q = round(FS*(1 << (7-which))/812500/4); w = 40*q; lead = round(200*FS/elrs_phy.FS)-240      # the padding, 200 samples
+        c = np.correlate(ref[lead:lead+w+480:8], y[:w:8]); at = lead+8*int(np.abs(c).argmax()); parts = []
         for j in range(at, at+(air-1)*40-q, q):
             u, v = ref[j:j+q], y[j-at:j-at+q]; parts.append(abs(np.vdot(u, v))/np.sqrt((abs(u)**2).sum()*(abs(v)**2).sum()+1e-9))
         like = np.mean(parts)

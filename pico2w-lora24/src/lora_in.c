@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Streaming SF7 and SF6 receiver for one Cortex-M33 core. The packet logic (preamble, symbol alignment,
+ * Streaming SF7, SF6 and SF5 receiver for one Cortex-M33 core. The packet logic (preamble, symbol alignment,
  * sync word, offset tracking) is from ../../esp32s3-lora24/main/common/lora_rx.c; the resampler and
  * the FFT are new. */
 #include "lora_in.h"
@@ -30,7 +30,7 @@ static uint32_t shadd16(uint32_t a, uint32_t b) { return two((LO(a) + LO(b)) >> 
 static uint32_t shsub16(uint32_t a, uint32_t b) { return two((LO(a) - LO(b)) >> 1, (HI(a) - HI(b)) >> 1); }
 #endif
 
-enum { MOST = AIR_N, PREAMBLE_QUALITY = 70, SYNC_QUALITY = 50 };
+enum { MOST = AIR_N, SYNC_QUALITY = 50 };
 enum { SEARCH, PREAMBLE, SYNC2, DOWN, PAYLOAD };
 /* Resampler: 1 MS/s to 812.5 kS/s. Time in 1/416 us, so a chip is 512. */
 enum { TAPS = 12, PHASES = 32, PER_SAMPLE = 416, PER_CHIP = 512, BLOCK = 256, NEED = 32 };
@@ -252,7 +252,7 @@ static void HOT(tick)(void) {
     uint32_t start = rx.end - N;
     rx.next_fft = rx.end + N;
     if (rx.state == SEARCH) {
-        if (quality < PREAMBLE_QUALITY) {
+        if (quality < (SF == 5 ? 200 : 70)) {      /* noise has higher peaks at SF5 */
             rx.hits = 0;
             return;
         }

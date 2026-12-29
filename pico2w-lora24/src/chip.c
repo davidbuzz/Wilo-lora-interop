@@ -98,8 +98,6 @@ __attribute__((noinline)) static void down_half(uint32_t from, uint8_t *to) {
     }
 }
 
-static void answer_ready(void);
-
 CYW_CALL(int, listen, uint32_t half_mhz, uint32_t gain) {
     on = going = planned = false;
     here = half_mhz, half = half_mhz & 1;
@@ -107,7 +105,6 @@ CYW_CALL(int, listen, uint32_t half_mhz, uint32_t gain) {
     if (e < 0)
         return e;
     cyw_radio_gain_narrow(gain_now = gain);
-    answer_ready();
     cyw_radio_listen();
     cyw_radio_zero();
     cyw_wait_us(250);           /* the ring is full */
@@ -308,7 +305,7 @@ static void plan_tune(uint32_t mhz) {
 static void tones_back(void) {
     uint32_t t = cyw_cycles();
     REG32(MAC_SAMPLE_ADDR) = 0;
-    for (const uint32_t *w = words; w < words + 8192; w += 8) {
+    for (const uint32_t *w = words; w < words + 2 * TONES * tone_words; w += 8) {
         uint32_t c = w[0], d = w[1], e = w[2], f = w[3];
         REG32(MAC_SAMPLE_DATA) = c, REG32(MAC_SAMPLE_DATA) = d, REG32(MAC_SAMPLE_DATA) = e, REG32(MAC_SAMPLE_DATA) = f;
         c = w[4], d = w[5], e = w[6], f = w[7];
@@ -383,9 +380,10 @@ static void plan_slot(void) {
 CYW_SHARED(answer_t, answer);
 static uint32_t answered;
 
-static void answer_ready(void) {        /* making the tones takes too long later */
-    if (made != TONES_ELRS)
-        tones_make(words, TONES_ELRS, CYW_RADIO_FULL), made = TONES_ELRS;
+/* Once, before answers and while not listening: makes short tones, as there is no time for more between packets */
+CYW_CALL(void, answers_on) {
+    tone_words = TONES_SHORT;
+    tones_make(words, TONES_ELRS, CYW_RADIO_FULL), made = TONES_ELRS;
 }
 
 /* Stops listening when the time in `answer` has come, sends, and listens again. As in hop_check(), the time

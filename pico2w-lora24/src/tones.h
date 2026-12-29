@@ -9,7 +9,7 @@
 #include "lora_air.h"
 enum {
     TONES = 32,
-    TONE_WORDS = 128,           /* one copy; each tone is stored twice */
+    TONE_WORDS = 128,           /* one copy, at most; each tone is stored twice */
     PIECE = 40,
     TONE_STARTS = TONE_WORDS - PIECE + 1,
     PHASES = 128,
@@ -19,9 +19,13 @@ enum {
  * 3 MHz below, or for ExpressLRS's 2400.4 + k MHz 2.6 above, as it may not go below 2400. */
 static inline int tones_offset(unsigned half_mhz) { return half_mhz & 1 ? 35 : 30; }
 enum { TONES_ELRS = -26 };
-/* Fills the sample memory's 8192 words, packed as cyw_radio_word(), and the table of starts. */
+/* Length of a copy now: TONE_WORDS at first. Set it before tones_make(). TONES_SHORT loads in half the time, for
+ * answers, but has fewer places to start from and so coarser phases. */
+extern unsigned tone_words;
+enum { TONES_SHORT = 64 };
+/* Fills the sample memory's 2 * TONES * tone_words words, packed as cyw_radio_word(), and the table of starts. */
 void tones_make(uint32_t *words, int offset, int amplitude);
-/* Another spreading factor, 6 or 7, preamble and number of up-chirps between the down-chirps and the payload,
+/* Another spreading factor, 5 to 7, preamble and number of up-chirps between the down-chirps and the payload,
  * and what those carry. At first 7, AIR_PREAMBLE and none. */
 void tones_spread(unsigned sf, unsigned preamble, unsigned extra, unsigned value);
 /* Writes the first word of each piece; returns their number, 0 if it is too much. */

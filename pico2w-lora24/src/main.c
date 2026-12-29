@@ -154,6 +154,7 @@ static saved_t saved;
 static elrs_msp_t msp;
 static volatile int new_model = -1;
 static float rssi_mean;
+static uint32_t answer_us;      /* the last answer: from planned to written to the chip */
 static volatile int8_t snr;
 static struct {
     volatile uint32_t number;
@@ -190,7 +191,9 @@ static void answer_plan(void) {         /* core 1, once per block */
         return;
     uint32_t empty = (link.count + step) & ~(step - 1);
     int64_t at = link.end + (int64_t)(int32_t)(empty - link.count) * link.period - rate->air;
-    if (empty == last || at - now_us > 16000 || at - now_us < 12000)
+    /* Making the pieces takes longest at 150 Hz: 5869 of them */
+    int lead = rate->sf == 7 ? 20000 : 12000;
+    if (empty == last || at - now_us > lead + 4000 || at - now_us < lead)
         return;
     last = empty;
     int dbm = lrintf(rssi_mean);
@@ -200,7 +203,9 @@ static void answer_plan(void) {         /* core 1, once per block */
     elrs_encode_sf(rate->sf, rate->symbols, p, 8, job.symbols);
     job.rate = rate;
     job.when.at = (uint32_t)at;
-    job.when.from = (uint32_t)at - (rate->period - rate->air) + 30;
+    /* The chip needs about 0.6 ms. At 500 Hz the gap is 0.49 ms, so it leaves the packet before 0.14 ms early: 4 symbols
+     * that carry only the second check bits, without which the packet can still be read. */
+    job.when.from = (uint32_t)at - (rate->period - rate->air) + 30 - (rate->sf == 5 ? 140 : 0);
     job.when.mhz = 2403 + link.order[elrs_place(&link, empty)];
     __dmb();
     job.number++;
@@ -215,6 +220,7 @@ static void answer_poll(void) {         /* core 0 */
         return;
     passed = job.number;
     __dmb();
+    uint32_t began = time_us_32();
     answer_t a = job.when;
     f.air = (air_t){.sync = 0x12, .invert = air.invert};
     f.count = job.rate->symbols;
@@ -223,7 +229,7 @@ static void answer_poll(void) {         /* core 0 */
     unsigned n = tones_pieces(made, PLAN_PIECES - 1, &f, TONES_ELRS);
     if (!n)
         return;
-    made[n] = made[n - 1] ^ TONE_WORDS;
+    made[n] = made[n - 1] ^ tone_words;
     take_blocks();
     for (unsigned k = 0; k < n + 1; k += 1024) {
         ok("answer", radio_write_pieces(k, MIN(1024, n + 1 - k), made + k), 0);
@@ -231,6 +237,7 @@ static void answer_poll(void) {         /* core 0 */
     }
     a.count = n, a.check = answer_check(&a);
     ok("answer", radio_write_answer(&a), 0);
+    answer_us = time_us_32() - began;
 }
 
 static void saved_write(void *unused) {
@@ -313,7 +320,10 @@ static void follow_block(void) {        /* once per block of 256 us */
 
 static void follow_packet(const uint8_t *symbols, const in_info_t *info) {
     uint8_t p[8];
-    if (elrs_decode_sf(rate->sf, rate->symbols, symbols, 8, p) > 3) {
+    /* At 500 Hz the end of the packet before an answer is not received, see answer_plan(): then wrong bits in the last
+     * check are expected, up to one in each of 16 words. The packet's own checksum decides. */
+    unsigned most = rate->sf == 5 && link.state == ELRS_TRACK && link.ratio ? 16 : 3;
+    if (elrs_decode_sf(rate->sf, rate->symbols, symbols, 8, p) > most) {
         follow_stray++;
         return;
     }
@@ -325,12 +335,12 @@ static void follow_packet(const uint8_t *symbols, const in_info_t *info) {
     follow_good++;
     if (link.state != ELRS_TRACK)
         return;
+    elrs_rc_slot(&sticks, link.count);
 #ifdef LORA_HOP
     answer_heard(p, info);
     if (its_ours(link.uid) && !mine())
         return;                         /* its sticks are for another model */
 #endif
-    elrs_rc_slot(&sticks, link.count);
     if ((p[0] & 3) == 0)
         elrs_rc_packet(&sticks, p, link.count, link.wide, link.ratio, at);
 }
@@ -451,8 +461,8 @@ static void follow_poll(void) { /* core 0 */
 #ifdef LORA_HOP
     health_t h = {0};
     radio_read_health(&h);
-    printf("ANSWER sent=%lu late=%lu spare=%ldus load=%luus pieces_late=%lu rssi=%.0f snr=%.1f model=%u match=%u behind=%lu lost=%lu\n", h.answers,
-           h.no_answer, h.spare, h.load, h.tx_late, rssi_mean, snr / 4.f, saved.model, mine(), h.behind, h.lost);
+    printf("ANSWER sent=%lu late=%lu spare=%ldus load=%luus pieces_late=%lu rssi=%.0f snr=%.1f model=%u match=%u behind=%lu lost=%lu took=%luus\n", h.answers,
+           h.no_answer, h.spare, h.load, h.tx_late, rssi_mean, snr / 4.f, saved.model, mine(), h.behind, h.lost, answer_us);
     if (new_model >= 0) {
         saved.model = new_model, new_model = -1;
         saved_store();
@@ -559,7 +569,7 @@ static void help(void) {
            "  /rx 0|1          stop or start receiving\n"
            "  /elrs CH         hear ExpressLRS packets on channel 0 to 79, -1 = LoRa again\n"
            "  /hop ID          follow an ExpressLRS transmitter: binding-ID bytes 2 to 5 in hex, or learn\n"
-           "  /rate HZ         ExpressLRS packet rate: 150 or 250, 0 = search all\n"
+           "  /rate HZ         ExpressLRS packet rate: 150, 250 or 500, 0 = search all\n"
 #ifdef LORA_HOP
            "  /bind            answer the radio followed now, and remember it\n"
 #endif
@@ -662,7 +672,7 @@ static void command(char *line) {
             if (elrs_rates[k].hz == v)
                 found = k;
         if (v && found < 0) {
-            printf("ERROR 0, 150 or 250\n");
+            printf("ERROR 0, 150, 250 or 500\n");
             return;
         }
         only_rate = found;
@@ -714,7 +724,9 @@ int main(void) {
         memcpy(hint, saved.uid, 4);
     elrs_msp_start(&msp);
     static uint32_t words[8192];
+    tone_words = TONES_SHORT;
     tones_make(words, TONES_ELRS, 1);   /* for the table of starts */
+    cyw_check(radio_answers_on());
 #endif
 #ifdef LORA_RX
     multicore_launch_core1(receiver);

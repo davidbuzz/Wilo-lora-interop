@@ -104,7 +104,7 @@ static void elrs_reply_task(void *unused){
         const elrs_rate_t *rate=elrs_rate;
         if(erp_rate!=rate || elrs_waves_gone){elrs_waves_gone=false;elrs_reply_waves(rate);continue;}
         /* Stopping, starting to send and all else takes about 4.5 ms: how many packets before the answer to stop */
-        const unsigned early=2u*rate->period-rate->air>=ERP_NEED_US?2u:3u;
+        unsigned early=2;while(early*rate->period-rate->air<ERP_NEED_US)early++;
         const uint32_t step=silent<8?8:silent,empty=(count+step)&~(step-1u);
         int64_t stop=end+(int64_t)(int32_t)(empty-early-count)*rate->period+100;
         if(empty==last || now<stop-2000 || now>stop+800)continue;      /* a look every ms, and 0.7 ms to make the packet */

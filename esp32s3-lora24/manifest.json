@@ -33,13 +33,13 @@
     "main/common/burst_serial.c": "5eab6f84361f55ed9a5531f363f1856cc00c6701804b9d51b4660a5d02934564",
     "main/common/burst_serial.h": "d27ea2237508dab1a0fb855be13efcc4d360509a3b16f5e34f1cfe5016aa1991",
     "main/common/css_symbol.h": "e05c3db7c5282668fab878964a8687deeff2d3f3947e1901e77094e70190bec1",
-    "main/common/elrs_codec.h": "444e3d5c6e36f264a835dc923377bb5c20c6bfb12351656bcce91a93049a17ff",
+    "main/common/elrs_codec.h": "08d7a1a69630f815aee412ef1d51507cd3f5f633b5597b928f0d5807872b0bee",
     "main/common/elrs_link.h": "daa03555ead0942dc8e2aa12621c095d4683349df5f688ed9069e949c66d6a8a",
     "main/common/elrs_out.h": "73c6c6db68b8fa62c7b6da02a3a92660b89d216049583ad46d5d91f46a3e103b",
     "main/common/lora_codec.c": "28bd3befa21cb6320a814eeb8f47631d58a35428448ed6d56bbd39d3b9a3d993",
     "main/common/lora_codec.h": "350ca129e2e0015917d25c9d24c49c2da2164acdb9f61b8a54289113c04a12bb",
     "main/common/lora_phy.h": "57d8dd3325ea74bb686f97be59f6a9ebb6da38529a5ec170102de940822efc07",
-    "main/common/lora_rx.c": "b438fd25f16ebd03184b71dad0625f4dd0ee02132df845e56e402ee81fb07c40",
+    "main/common/lora_rx.c": "cb99cf2d31e53eb9260ffa4fdf03ce3ad89999b16091250846afd5f1d51c44a9",
     "main/common/lora_rx.h": "58f71a1418d44fbed716d128da43737ff904d18c5b5529e8edc77d8da63863e5",
     "main/common/lora_wave.c": "51e91591357c5b5fafb6967f4e6f214f0f0c0cd5c6b5f96f0d5f3ee0b4c75f40",
     "main/common/lora_wave.h": "f2f149feef7a4787da29c9e7ee4ea6bba18cbe136446f74399e5351c0316ef5e",
@@ -90,9 +90,9 @@
     "tools/requirements.txt": "ec6ac5b6ed21c2bc551299cd53c1f61e84613af6dc6b5e6c118f3358ebeb1c43",
     "main/diagnostics/boot_listen.h": "7181e956e0b18e994265c381cdbbfb10f434e87cf62c78cbbe1d4632a05a30ce",
     "build-listen.sh": "43714513e7e22b7be5e394303b104bf15d6b313cd3e706ad73f9dddebbafaf92",
-    "main/common/elrs_send.h": "122f22321a0227952c1e5853f9cbeec964ca11a410a8fec7fa6e2073097bfc0f",
+    "main/common/elrs_send.h": "27639deb388d193240d78b1016299c544c2539ef0853499a689b02c0f156d443",
     "main/diagnostics/elrs_tx.h": "f6eb9b9bfd36f68b4a25425500651d8a824851ab0cf6d1e0c4b17e4de0ea55c9",
     "build-hop.sh": "116d94a27ac844a5ef782d699dbcf1b20dc87548b79751d36bc0d35dfcc8b0fc",
-    "main/diagnostics/elrs_reply.h": "4b2023cde290256d95c65ad7e1875d0798e490961996cbff891b34a509cbded1"
+    "main/diagnostics/elrs_reply.h": "776b4642d2371ea3e42b2210dbdb16cd6827e1a4a123b814c14cf0c0493cea03"
   }
 }

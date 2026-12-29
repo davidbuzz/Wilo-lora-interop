@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Streaming SF7 and SF6 receiver, derived from LORA32's INFO19 receiver.
+ * Streaming SF7, SF6 and SF5 receiver, derived from LORA32's INFO19 receiver.
  * Differences: SX1280 bandwidths, an area-averaging resampler, symbol
  * alignment during the preamble, and fractional offset tracking. These let it
  * decode a frame that is sent once, and hold sync over long frames. */
@@ -9,7 +9,7 @@
 static unsigned rx_sf,rx_n,rx_extra;    /* spreading factor, chips in a symbol, see lora_rx_spread() */
 #define N rx_n
 #define MASK (N-1u)
-#define PREAMBLE_QUALITY 70u /* three agreeing peaks are needed as well */
+#define PREAMBLE_QUALITY (rx_sf==5?200u:70u) /* three agreeing peaks are needed as well; noise has higher ones at SF5 */
 #define SYNC_QUALITY 50u
 #ifdef LORA_HOST_TEST
 #include <math.h>

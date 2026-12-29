@@ -73,9 +73,11 @@ unsigned host_elrs_answer(const uint8_t *p, unsigned invert, int16_t *iq, unsign
     f.air = (air_t){0, 0x12, invert, 0, 0};
     f.count = r->symbols;
     elrs_encode_sf(r->sf, r->symbols, p, 8, f.symbols);
+    tone_words = TONES_SHORT;           /* as lora_hop does */
     tones_make(words, TONES_ELRS, 950);
     tones_spread(r->sf, r->preamble, r->extra, ELRS_EXTRA);
     unsigned count = tones_pieces(pieces, MAX_PIECES, &f, TONES_ELRS);
     tones_spread(7, AIR_PREAMBLE, 0, 0);
+    tone_words = TONE_WORDS;
     return play(count, iq);
 }

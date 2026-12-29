@@ -3,19 +3,22 @@
 
 All LoRa rates are 812.5 kHz wide with no LoRa header. The rates differ in
 spreading factor and length: 50 Hz SF8, 150 Hz SF7, 250 Hz SF6 (8 bytes),
-100 Hz Full SF7 (13 bytes). The SF5 rates (500, 333 Full) are not handled.
+500 Hz SF5 (8 bytes), 100 Hz Full SF7 (13 bytes). 333 Hz Full (SF5) is not handled.
 
 How the SX1280's "long interleaved 4/8" code lays out the bits was worked out by
 the waybeam-sdr project from real 50 and 250 Hz packets. This is a separate
 implementation of that description. SF7 follows the SF8 pattern; the 13-byte
 length is an assumption until a real packet confirms it.
+SF5 uses "long interleaved 4/6". Worked out here from raw recordings of a TX16S MK3: 4/8 without its last two
+check bits. 32 of 32 packets without a wrong bit had the same ExpressLRS checksum seed. The four bits left over in
+the last symbol at SF6 and SF5 repeat bits 1 to 4 of the packet, in the same recordings.
 """
 import numpy as np
 
 BW = 812500.0
 FS = 2 * BW  # two samples a chip
 # name: SF, bytes, leading symbols short of two bits, extra up-chirps after the down-chirps
-MODES = {"50Hz": (8, 8, 8, 0), "150Hz": (7, 8, 8, 0), "250Hz": (6, 8, 0, 2), "100HzFull": (7, 13, 8, 0)}
+MODES = {"50Hz": (8, 8, 8, 0), "150Hz": (7, 8, 8, 0), "250Hz": (6, 8, 0, 2), "500Hz": (5, 8, 0, 2), "100HzFull": (7, 13, 8, 0)}
 WHITEN = [0xFF, 0xFE, 0xFC, 0xF8, 0xF0, 0xE1, 0xC2, 0x85, 0x0B, 0x17, 0x2F, 0x5E, 0xBC]
 TYPES = {0: "RC", 1: "DATA", 2: "SYNC", 3: "type3"}
 
@@ -28,11 +31,16 @@ def _hamming(n):
 
 CODE = [_hamming(n) for n in range(16)]
 DIST = np.array([[bin(w ^ c).count("1") for c in CODE] for w in range(256)])
+DIST6 = np.array([[bin((w ^ c) & 0xFC).count("1") for c in CODE] for w in range(256)])
+
+
+def code_bits(mode):
+    return 6 if MODES[mode][0] == 5 else 8
 
 
 def layout(mode):
     sf, size, short, extra = MODES[mode]
-    left = 16 * size - short * (sf - 2)
+    left = 2 * code_bits(mode) * size - short * (sf - 2)
     return sf, size, short, extra, short + -(-left // sf)
 
 
@@ -96,8 +104,8 @@ def to_symbols(data, mode):
     words = []
     for byte, white in zip(data, WHITEN):
         words += [CODE[(byte ^ white) & 15], CODE[(byte ^ white) >> 4]]
-    bits = [w >> (7 - b) & 1 for b in range(8) for w in words]
-    bits += [0] * (sf * count)
+    bits = [w >> (7 - b) & 1 for b in range(code_bits(mode)) for w in words]
+    bits += bits[1:5] if sf < 7 else [0] * (sf * count)
     out = []
     for k in range(count):
         n = sf - 2 if k < short else sf
@@ -119,9 +127,10 @@ def to_bytes(symbols, mode):
             v, n = (s + 1) % (1 << sf) >> 2, sf - 2  # nearest multiple of four
         g = v ^ v >> 1
         bits += [g >> j & 1 for j in range(n)]
-    words = [sum(bits[2 * size * b + c] << (7 - b) for b in range(8)) for c in range(2 * size)]
-    nibbles = [int(np.argmin(DIST[w])) for w in words]
-    wrong = int(sum(DIST[w].min() for w in words))
+    words = [sum(bits[2 * size * b + c] << (7 - b) for b in range(code_bits(mode))) for c in range(2 * size)]
+    dist = DIST6 if code_bits(mode) == 6 else DIST
+    nibbles = [int(np.argmin(dist[w])) for w in words]
+    wrong = int(sum(dist[w].min() for w in words))
     return bytes((nibbles[2 * i] | nibbles[2 * i + 1] << 4) ^ WHITEN[i] for i in range(size)), wrong
 
 
