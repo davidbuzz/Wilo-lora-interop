@@ -46,7 +46,8 @@ Any line on the port ends it. The LED cycles red, green, blue while hopping and 
 
 ## How it works
 
-The transmitter stays keyed for the whole run. Core 1 feeds the DAC one endless signal: packets, and silence between
+In this test the transmitter stayed keyed for the whole run, so it could not hear telemetry. That was a shortcut that should
+have been fixed long before it was: see the bugfix in [Test 11](../test-11/README.md). Core 1 feeds the DAC one endless signal: packets, and silence between
 them. Core 0 makes packets up to 7 slots ahead. In the silence after every fourth packet the oscillator is retuned with
 settings saved beforehand, 100 us after the packet's end. Code: `main/common/elrs_send.h` (packets and hop order),
 `lora_wave.c` (the stream) and `main/diagnostics/elrs_tx.h`, all in `esp32s3-lora24`.

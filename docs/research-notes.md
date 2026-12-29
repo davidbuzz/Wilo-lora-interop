@@ -22,7 +22,7 @@ What works now is in the [README](../README.md).
 - [Test 9](test-9/README.md), 2026-12-29, the Pico 2 W sends as a hopping ExpressLRS transmitter from power-up: **pass**. The ESP32-S3 received 100% of it, but only with the Pico's ID built in: **failed** as a receiver for any transmitter.
 - [Test 9a](test-9a/README.md), 2026-12-29, **pass between our own boards, not yet compatible with real ExpressLRS equipment**: full bi-directional LoRa + ELRS + hopping between Pico 2 W and ESP32-S3. The S3 answers in ExpressLRS's empty slot, 9 to 10 times a second, and the Pico 2 W confirms every answer.
 - [Test 10](test-10/README.md), started 2026-12-29, **successful**: interop with the TX16S. At 150, 250 and 500 Hz both boards follow the real radio and it accepts the answers of both.
-- [Test 11](test-11/README.md), 2026-12-29, **pass**: the Pico 2 W and the ESP32-S3 both ways at 250 and 500 Hz too. **Either board can now be the ExpressLRS transmitter, at 150, 250 and 500 Hz.** The Pico as the transmitter also receives the telemetry; the S3 does not yet.
+- [Test 11](test-11/README.md), 2026-12-29, **pass**: the Pico 2 W and the ESP32-S3 both ways at 150, 250 and 500 Hz, with either board as the ExpressLRS transmitter. Two bugfixes: the S3 as the transmitter never listened for telemetry, and the Pico's decoder was too slow to answer it at 150.
 
 ## Running on power alone
 

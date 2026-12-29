@@ -12,6 +12,11 @@ bool modem_ring_start(uint8_t node,int mix_sign,bool conjugate);
 bool modem_ring_running(void);
 extern volatile int64_t modem_ring_began; /* esp_timer's time of the first sample since the last start */
 bool modem_ring_stop(void);
+/* For a caller on the receiver's core: receives until this time of esp_timer, right here, and returns when all of it has gone to
+ * the raw sink. False if samples were lost. */
+bool modem_ring_listen(int64_t until);
+/* Runs this once in the receiver's own task, while the receiver is stopped: there is no memory for another task of its size */
+bool modem_ring_job(void (*)(void));
 bool modem_ring_decoder_sink(modem_block_fn);
 bool modem_ring_decoder_reset(void (*)(void));
 /* Do everything on the receiver's core: this gets the ADC words themselves, in a

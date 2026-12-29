@@ -45,8 +45,8 @@
     "main/common/lora_wave.h": "f2f149feef7a4787da29c9e7ee4ea6bba18cbe136446f74399e5351c0316ef5e",
     "main/common/modem_dsp.c": "9f6a7406e91c18ee063b06d1c52c468a038b709ee584526686f75d5b57ffa896",
     "main/common/modem_dsp.h": "9feeb3160da0ecabbeb74c3ad4f9cdc485bcf4de0fd942a54aebc6257e2dfba5",
-    "main/common/modem_ring.c": "9a8b8aedfa94b11b0a21bac2d02a8bcc3c512f29fa23b971bafbf9a181963030",
-    "main/common/modem_ring.h": "20c0fa4d31a8295e4843aa5c32a89ecbcd07394ab530a5d145341e5041fed9ed",
+    "main/common/modem_ring.c": "e1c1730f0356dfc06bb8e14e8e70ffa8f7b0f0e3e34813ebf6fa91da0cb66aa1",
+    "main/common/modem_ring.h": "b1be63af8d84e977a33f512d333d054dc042ba3eeb78d2649ab4c50b5ce05a13",
     "main/common/rx_bandwidth.h": "60f8ac0b42e251bec6bc39837b07c11f34c127e2582f971d7d97a35a790c5d3c",
     "main/common/rx_tuning.h": "acbdd81b4aa0d1c32c59f6d0ceab7a625a12cedafed20ec67b2d8074a5b0addf",
     "main/diagnostics/bb_capture.h": "0977619fa843c2836157d596f54c7ff0991374d64702599c4a4e52e26d5b4c40",
@@ -90,8 +90,8 @@
     "tools/requirements.txt": "ec6ac5b6ed21c2bc551299cd53c1f61e84613af6dc6b5e6c118f3358ebeb1c43",
     "main/diagnostics/boot_listen.h": "3aa432939c2ea28042d3b238a91918c408a983b02529c27c24e8450779aca8aa",
     "build-listen.sh": "43714513e7e22b7be5e394303b104bf15d6b313cd3e706ad73f9dddebbafaf92",
-    "main/common/elrs_send.h": "c52183c6d11f3093f7eccb81ee643f2a216c1983b4d65bbd9d2719ddad752cd8",
-    "main/diagnostics/elrs_tx.h": "e0a6f555dd1d8ff8fe5bcd2f1b927fb32000a525c0567747ea224ba2f353c19a",
+    "main/common/elrs_send.h": "4b0a817a55cea7ace56382cab68081594625713222cecc555b6cc1e2d29ce8ff",
+    "main/diagnostics/elrs_tx.h": "b2ae79b76ed6f88db33fb59f19f0b56694316921fc3414224490832041040160",
     "build-hop.sh": "116d94a27ac844a5ef782d699dbcf1b20dc87548b79751d36bc0d35dfcc8b0fc",
     "main/diagnostics/elrs_reply.h": "776b4642d2371ea3e42b2210dbdb16cd6827e1a4a123b814c14cf0c0493cea03"
   }

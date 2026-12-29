@@ -18,6 +18,14 @@
 #define smusdx __smusdx
 #define shadd16 __shadd16
 #define shsub16 __shsub16
+#define shasx __shasx
+#define shsax __shsax
+/* The high half of hi, and bits 15 to 30 of lo below it */
+static inline __attribute__((always_inline)) uint32_t join(uint32_t hi, uint32_t lo) {
+    uint32_t r;
+    __asm__("pkhtb %0, %1, %2, asr #15" : "=r"(r) : "r"(hi), "r"(lo));
+    return r;
+}
 #else   /* the same instructions for tests on a PC */
 #define HOT(f) f
 #define LO(x) ((int32_t)(int16_t)(x))
@@ -28,6 +36,9 @@ static int32_t smlad(uint32_t a, uint32_t b, int32_t c) { return c + smuad(a, b)
 static int32_t smusdx(uint32_t a, uint32_t b) { return LO(a) * HI(b) - HI(a) * LO(b); }
 static uint32_t shadd16(uint32_t a, uint32_t b) { return two((LO(a) + LO(b)) >> 1, (HI(a) + HI(b)) >> 1); }
 static uint32_t shsub16(uint32_t a, uint32_t b) { return two((LO(a) - LO(b)) >> 1, (HI(a) - HI(b)) >> 1); }
+static uint32_t shasx(uint32_t a, uint32_t b) { return two((LO(a) - HI(b)) >> 1, (HI(a) + LO(b)) >> 1); }    /* a + jb */
+static uint32_t shsax(uint32_t a, uint32_t b) { return two((LO(a) + HI(b)) >> 1, (HI(a) - LO(b)) >> 1); }    /* a - jb */
+static uint32_t join(uint32_t hi, uint32_t lo) { return (hi & 0xffff0000u) | (lo >> 15 & 0xffff); }
 #endif
 
 enum { MOST = AIR_N, SYNC_QUALITY = 50 };
@@ -121,7 +132,7 @@ static inline bool near(unsigned a, unsigned b, int limit) { return abs(signed_b
 
 /* v * conj(w), Q15 */
 static inline uint32_t turned_back(uint32_t v, uint32_t w) {
-    return ((uint32_t)smuad(v, w) >> 15 & 0xffff) | (uint32_t)(-smusdx(v, w) >> 15) << 16;
+    return join((uint32_t)smusdx(w, v) << 1, smuad(v, w));
 }
 
 /* Dechirps the newest symbol. *residual: the peak's distance from the middle of its bin, Q8. */
@@ -141,11 +152,13 @@ static unsigned HOT(detect)(const uint32_t *chirp, uint16_t *quality, int32_t *r
         w = ((w << gain) & 0xffff) | (w & 0xffff0000u) << gain;
         v[reversed[k]] = turned_back(w, chirp[k]);
     }
-    for (unsigned a = 0; a < N; a += 2) {
-        uint32_t x = v[a], y = v[a + 1];
-        v[a] = shadd16(x, y), v[a + 1] = shsub16(x, y);
+    for (unsigned a = 0; a < N; a += 4) {       /* the first two stages: only turns by 0 and 90 degrees */
+        uint32_t x = v[a], y = v[a + 1], z = v[a + 2], w = v[a + 3];
+        uint32_t c = shadd16(x, y), d = shsub16(x, y), e = shadd16(z, w), f = shsub16(z, w);
+        v[a] = shadd16(c, e), v[a + 2] = shsub16(c, e);
+        v[a + 1] = shsax(d, f), v[a + 3] = shasx(d, f);
     }
-    for (unsigned half = 2, stride = N / 4; half < N; half *= 2, stride /= 2)
+    for (unsigned half = 4, stride = N / 8; half < N; half *= 2, stride /= 2)
         for (unsigned j = 0; j < half; j++) {
             uint32_t w = twiddle[j * stride];
             for (unsigned a = j; a < N; a += 2 * half) {
@@ -329,16 +342,18 @@ void in_start(in_packet_fn emit, uint8_t sync, bool invert) {
     in_gap();
 }
 
-static inline int32_t filter(const int16_t *x, const int16_t *h) {
-    int32_t sum = 1 << 9;
+/* One chip, 16 times the input. I and Q together, so that the taps are read once */
+static inline __attribute__((always_inline)) uint32_t filter(const int16_t *i, const int16_t *q, const int16_t *h) {
+    int32_t x = 1 << 9, y = 1 << 9;
 #pragma GCC unroll 6
     for (int k = 0; k < TAPS; k += 2) {
-        uint32_t a, b;
-        memcpy(&a, x + k, 4);
-        memcpy(&b, h + k, 4);
-        sum = smlad(a, b, sum);
+        uint32_t a, b, c;
+        memcpy(&a, i + k, 4);
+        memcpy(&b, q + k, 4);
+        memcpy(&c, h + k, 4);
+        x = smlad(a, c, x), y = smlad(b, c, y);
     }
-    return sum >> 10;           /* 16 times the input */
+    return (uint16_t)(x >> 10) | (uint32_t)(y >> 10) << 16;
 }
 
 void HOT(in_samples)(const uint8_t *iq, unsigned count) {
@@ -352,21 +367,23 @@ void HOT(in_samples)(const uint8_t *iq, unsigned count) {
         }
         iq += 2 * n, count -= n;
         int at = rx.index, part = rx.fraction;
+        uint32_t end = rx.end, next = rx.next_fft, first = end;
+        const unsigned mask = MASK;
         while (at + TAPS <= HELD + n) {
-            const int16_t *h = taps[part / 13];
-            int32_t i = filter(rx.i + at, h), q = filter(rx.q + at, h);
-            rx.ring[rx.end & MASK] = (uint16_t)i | (uint32_t)q << 16;
+            rx.ring[end & mask] = filter(rx.i + at, rx.q + at, taps[part / 13]);
             part += PER_CHIP;
-            if (++rx.end == rx.next_fft) {
+            if (++end == next) {
+                rx.end = end;
                 rx.need = 0;
                 in_place = at + TAPS / 2 - HELD;
                 tick();
                 part += rx.need * (PER_CHIP / NEED);
+                next = rx.next_fft;
             }
             while (part >= PER_SAMPLE)
                 part -= PER_SAMPLE, at++;
-            in_stats.chips++;
         }
+        rx.end = end, in_stats.chips += end - first;
         rx.index = at - n, rx.fraction = part;
         memmove(rx.i, rx.i + n, HELD * sizeof *rx.i);
         memmove(rx.q, rx.q + n, HELD * sizeof *rx.q);

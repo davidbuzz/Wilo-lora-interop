@@ -8,10 +8,43 @@ ExpressLRS firmware and treats either board as a connected receiver.
 
 **Either board can be the ExpressLRS receiver, and either board can be the ExpressLRS transmitter**, at 150, 250 and 500 Hz.
 
+![Waterfall of LoRa chirps: bright diagonal lines sweeping down through 0.8 MHz](docs/images/waterfall-s3.png)
+
+*A real recording, not a drawing: one millisecond of LoRa sent by the ESP32-S3's Wi-Fi radio. Time runs to the right and frequency
+upwards. Each diagonal line is a sweep, or "chirp", and the places where it jumps carry the data.*
+
 | ESP32-S3-DevKitM-1 | Raspberry Pi Pico 2 W (RP2350) | RadioMaster TX16S MK3 |
 |:---:|:---:|:---:|
 | <img src="docs/images/esp32-s3-devkitm-1.png" alt="ESP32-S3-DevKitM-1 development board" height="240"> | <img src="docs/images/pico-2-w.png" alt="Raspberry Pi Pico 2 W board" height="240"> | <img src="docs/images/tx16s-mk3.jpg" alt="RadioMaster TX16S MK3 radio transmitter" height="240"> |
 | Our firmware, **no LoRa chip** | Our firmware, **no LoRa chip** | Stock ExpressLRS 3.6.3, real LoRa chip |
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph T["Transmitter: TX16S, ESP32-S3 or Pico 2 W"]
+        A["Sticks"] --> B["Packet"] --> C["LoRa chirps"]
+    end
+    subgraph R["Receiver: ESP32-S3 or Pico 2 W"]
+        D["Raw samples"] --> E["Decode"] --> F["Sticks"]
+    end
+    C -- "2.4 GHz, hopping" --> D
+    R -. "telemetry, 1 slot in 16" .-> T
+```
+
+In the two boards, every step is software. The Wi-Fi radio only turns samples into radio waves and back.
+
+**Faster packets use shorter sweeps.** The Pico 2 W's packets at the three rates, recorded over the air by the ESP32-S3:
+
+![Three waterfalls: long sweeps at 150 packets a second, shorter at 250, shortest at 500](docs/images/waterfall-rates.png)
+
+*Look for the backward sweeps in the top two: they mark where the data starts. The bottom one shows a whole stop on one channel:
+four packets, then the transmitter has hopped away.*
+
+**The link never stays on one channel.** Both ends jump together through the same order, over all 80 channels.
+This is 4 seconds at 500 packets a second; packets on the same stop sit side by side, and the pattern repeats after 1.9 seconds:
+
+![Scatter plot of received packets over time, spread over 80 channels from 2400 to 2480 MHz](docs/images/hops.png)
 
 ## As a receiver, with the TX16S
 
@@ -34,8 +67,8 @@ as connected.
 
 ## As a transmitter, and between the two boards
 
-Both boards are ExpressLRS transmitters in their own right: from power-up they send stick packets and SYNC packets and hop over all
-80 channels, and the other board finds and follows them as it does the TX16S.
+Either or both boards can choose to be an ExpressLRS transmitter in its own right. From power-up it sends stick packets and SYNC
+packets and hops over all 80 channels, and the other board finds and follows it as it does the TX16S.
 
 | | ESP32-S3 to Pico 2 W | Pico 2 W to ESP32-S3 |
 |---|:---:|:---:|
@@ -46,7 +79,7 @@ Both boards are ExpressLRS transmitters in their own right: from power-up they s
 |---|:---:|:---:|
 | Sends sticks and SYNC at **150, 250 and 500 Hz** | ✅ | ✅ |
 | Followed by the other board, from power-up | ✅ | ✅ |
-| Receives the other board's telemetry | ✅ | not yet |
+| Receives the other board's telemetry at **150, 250 and 500 Hz** | ✅ | ✅ |
 
 The stick positions they send are a test pattern, as no sticks are connected, with the throttle down and disarmed. A ready-made
 ExpressLRS receiver has not been tried with either of them yet.
@@ -81,7 +114,13 @@ Versions and licences: [ESP32-S3](esp32s3-lora24/THIRD_PARTY_NOTICES.md), [Pico 
 [ESP32-S3 firmware](esp32s3-lora24/) · [Pico 2 W firmware](pico2w-lora24/) · [Folders and building](docs/building.md) ·
 [Research notes and test history](docs/research-notes.md)
 
-<sub>The pictures belong to their makers and show the models used here, not our own units:
+[#expresslrs](https://github.com/topics/expresslrs) [#elrs](https://github.com/topics/elrs) [#lora](https://github.com/topics/lora) [#wilo](https://github.com/topics/wilo)
+[#sdr](https://github.com/topics/sdr) [#software-defined-radio](https://github.com/topics/software-defined-radio) [#esp32-s3](https://github.com/topics/esp32-s3) [#esp32s3](https://github.com/topics/esp32s3)
+[#esp32s3-sdr](https://github.com/topics/esp32s3-sdr) [#esp-sdr](https://github.com/topics/esp-sdr) [#rp2350](https://github.com/topics/rp2350) [#raspberry-pi-pico-2](https://github.com/topics/raspberry-pi-pico-2)
+[#pico2w](https://github.com/topics/pico2w) [#pico2w-sdr](https://github.com/topics/pico2w-sdr) [#cyw43439](https://github.com/topics/cyw43439) [#cyw43-sdr](https://github.com/topics/cyw43-sdr)
+[#radiomaster](https://github.com/topics/radiomaster)
+
+<sub>The three product pictures belong to their makers and show the models used here, not our own units:
 [Espressif](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitm-1/user_guide.html),
 [Raspberry Pi](https://github.com/raspberrypi/documentation/tree/master/documentation/asciidoc/microcontrollers/pico-series/images) (cropped from its pinout drawing),
 [RadioMaster](https://radiomasterrc.com/products/tx16s-mk3-radio-controller). They are not under this project's licence.</sub>

@@ -8,7 +8,7 @@
 | `pico2w-lora24/` | Pico 2 W firmware, its tests and ready-made images |
 | `docs/` | One page per test, with its logs |
 | `tests/`, `tools/` | Tests and tools that are not for one board, and the ExpressLRS reference decoder |
-| `captures/` | Radio recordings |
+| `captures/` | Radio recordings. `tools/readme_pictures.py` draws the README's pictures from them; `record_waterfalls.py` and `record_hops.py` made them |
 | `stampfly/`, `ardupilot/` (submodule) | The Stamp Fly receiver and ArduPilot |
 | `classic-listener/`, `firmware-esp-sdr-classic/` | Classic ESP32 as an independent listener |
 | `external/` (submodules) | Pico SDK 2.3.1 and cyw43-fun `50e9d8e` |

@@ -32,21 +32,14 @@ static block_t in[IN];
 static volatile uint32_t in_w, in_r, replies, reply_at, wrong, mended;
 static volatile uint8_t reply[8];
 
-static bool good(const uint8_t *p) { return (p[0] & 3) == 3 && elrs_checksum(p, 8, (uid[2] << 8 | uid[3]) ^ ELRS_VERSION, 0); }
-
 static void on_reply(const uint8_t *symbols, const lora7_header_t *h, const in_info_t *info) {
     uint8_t p[8];
-    /* At 500 Hz the end of an answer is often damaged, as there is no time to listen a little longer. It holds only
-     * check bits: 6-bit words of 4/6 coding tell of a wrong bit but not which. So then the data as they are. */
-    if (elrs_decode_sf(rate->sf, rate->symbols, symbols, 8, p) > 3 || !good(p)) {
-        if (rate->sf == 5)
-            elrs_decode_plain(rate->sf, rate->symbols, symbols, 8, p);
-        if (rate->sf != 5 || !good(p)) {
-            wrong++;
-            return;
-        }
-        mended++;
+    unsigned how = elrs_reply_read(rate, uid, symbols, p);
+    if (!how) {
+        wrong++;
+        return;
     }
+    mended += how == 2;
     for (int k = 0; k < 8; k++)
         reply[k] = p[k];
     reply_at = time_us_32();

@@ -54,6 +54,7 @@ static bool (*raw_service)(void);
 /* Banks lowest..2 take turns. With two, a bank must be decoded before the other
  * one is full; with three there is one whole bank of slack. */
 static unsigned lowest;
+static int64_t listen_until; /* modem_ring_listen(): the end; 0 otherwise */
 static unsigned reserve; /* cycles the next slice may take; one slow slice is forgotten in about 50 ms */
 static inline uint32_t *bank(unsigned b){return (uint32_t *)(0x3fcb0000u+b*65536u);}
 HOT static void select_bank(uint32_t saved,unsigned b) {
@@ -179,13 +180,14 @@ HOT static void run(void) {
     for(unsigned unit=0;;unit++) {
         unsigned next=b<2?b+1:base,written,observed;
         bool need_next=!capture_units || unit+1<capture_units;
-        bool stop=!need_next;
+        bool stop=!need_next,cut=false;
         for(;;) {
             observed=REG_READ(INDEX)&MASK;written=(observed-expected)&MASK;
             unsigned age=esp_cpu_get_cycle_count()-epoch;
             if(age>(16384u-128u)*cpp){stats.status=1;stats.detail=age;break;}
             if(written>=THRESHOLD)break;
-            if(!requested){stop=true;need_next=false;}
+            if(listen_until){if(esp_timer_get_time()>=listen_until){stop=cut=true;break;}}
+            else if(!requested){stop=true;need_next=false;}
             /* Keep the oldest completed bank available for the full two-bank
              * grace period. Do not erase its tail early merely to prefill a
              * future bank while there is still time to finish processing it. */
@@ -208,6 +210,16 @@ HOT static void run(void) {
             }
         }
         if(stats.status)break;
+        if(cut){    /* in the middle of a bank: up to a little before the ADC's place */
+            REG_WRITE(CTRL,ctrl);
+            unsigned t=esp_cpu_get_cycle_count();while(esp_cpu_get_cycle_count()-t<16*cpp){}
+            if(written<(unit?START_GUARD:3072u)+64u)break;
+            const unsigned first=unit?first_written(b,start_probe[b],start_guard):first_written(b,(w0-1024u)&MASK,3072);
+            if(first==NONE || (unit && first!=expected)){stats.status=3;break;}
+            units[b].first=first;units[b].count=(observed-32u-first)&MASK;units[b].used=0;units[b].pending=true;
+            if(fifo_count>=3){stats.status=6;break;}
+            fifo[fifo_count++]=b;stats.pairs+=units[b].count;break;
+        }
         unsigned late=written-THRESHOLD;
         if(late>stats.late_max)stats.late_max=late;
         if(late>400 || (need_next && !prepared)){stats.status=2;stats.detail=written;break;}
@@ -233,13 +245,21 @@ HOT static void run(void) {
     if(!stats.status)while(fifo_count)slice();else {modem_front_discontinuity();stream_epoch++;}
     portCLEAR_INTERRUPT_MASK_FROM_ISR(irq);
 }
+static void (*volatile job)(void);
 static void task(void *unused) {
     (void)unused;
     for(;;) {
+        if(job){job();job=NULL;MEMW();continue;}
         if(!requested){vTaskDelay(1);continue;}
         busy=1;generation++;MEMW();run();requested=0;MEMW();busy=0;MEMW();
     }
 }
+bool modem_ring_listen(int64_t until){
+    if(requested || busy || !raw_sink)return false;
+    rate=6;capture_units=0;listen_until=until;busy=1;MEMW();run();listen_until=0;MEMW();busy=0;MEMW();
+    return !stats.status && !stats.overruns;
+}
+bool modem_ring_job(void (*work)(void)){if(requested || busy || job)return false;job=work;MEMW();return true;}
 bool modem_ring_init(void) {
     /* The empty-queue branch uses taskYIELD, which only schedules equal/higher
      * priority tasks. Keep main and DSP equal so command handling can run. */

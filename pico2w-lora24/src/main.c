@@ -93,6 +93,7 @@ typedef struct {
 } heard_t;
 static block_t in[IN];
 static heard_t heard[HEARD];
+static volatile uint32_t busy_us, most_waiting;     /* core 1: time spent on samples, most blocks in the queue */
 static volatile uint32_t in_w, in_r, heard_w, heard_r, unread;
 static volatile bool again = true; /* the settings are new: core 1 starts over */
 static volatile uint32_t level; /* mean power of the samples, slowly falling; full scale is 65025 */
@@ -396,6 +397,9 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
         }
         power /= SAMPLES / 8;
         level = power > level ? power : level - (level >> 5);
+        uint32_t began = time_us_32(), waits = in_w - in_r;
+        if (waits > most_waiting)
+            most_waiting = waits;
         in_us = b->number * SAMPLES;
         now_us += (int32_t)(in_us - (uint32_t)now_us);
         in_samples(b->iq, SAMPLES);
@@ -405,6 +409,7 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
         if (following)
             answer_plan();
 #endif
+        busy_us += time_us_32() - began;
         __dmb();
         in_r++;
     }
@@ -459,10 +464,13 @@ static void follow_poll(void) { /* core 0 */
            sticks.live ? "live" : "failsafe",
            link.state == ELRS_SEARCH || link.matched ? "" : " model-match-on");
 #ifdef LORA_HOP
+    static uint32_t last_busy;
     health_t h = {0};
     radio_read_health(&h);
-    printf("ANSWER sent=%lu late=%lu spare=%ldus load=%luus pieces_late=%lu rssi=%.0f snr=%.1f model=%u match=%u behind=%lu lost=%lu took=%luus\n", h.answers,
-           h.no_answer, h.spare, h.load, h.tx_late, rssi_mean, snr / 4.f, saved.model, mine(), h.behind, h.lost, answer_us);
+    printf("ANSWER sent=%lu late=%lu spare=%ldus load=%luus pieces_late=%lu rssi=%.0f snr=%.1f model=%u match=%u behind=%lu lost=%lu took=%luus busy=%lu%% waiting=%lu\n", h.answers,
+           h.no_answer, h.spare, h.load, h.tx_late, rssi_mean, snr / 4.f, saved.model, mine(), h.behind, h.lost, answer_us,
+           (busy_us - last_busy) / 10000, most_waiting);
+    last_busy = busy_us, most_waiting = 0;
     if (new_model >= 0) {
         saved.model = new_model, new_model = -1;
         saved_store();

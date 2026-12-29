@@ -74,6 +74,16 @@ static void elrs_reply_packet(const uint8_t uid[4],const elrs_stats_t *s,uint8_t
     const uint16_t crc=elrs_crc(p,7,3,seed,14,0x2e57);
     p[0]|=crc>>8<<2;p[7]=crc;
 }
+/* The transmitter's side: an answer from its symbols. 0: none of ours, 1: good, 2: good, but its check bits were damaged.
+ * At 500 Hz the end of an answer is often damaged. It holds only check bits, and the 6-bit words of 4/6 coding tell of a wrong
+ * bit but not which. So then the data as they are, and the packet's own checksum decides. */
+static unsigned elrs_reply_read(const elrs_rate_t *rate,const uint8_t uid[4],const uint8_t *symbols,uint8_t p[8]){
+    const uint16_t seed=(uint16_t)(uid[2]<<8|uid[3])^ELRS_VERSION;
+    if(elrs_decode_sf(rate->sf,rate->symbols,symbols,8,p)<=3 && (p[0]&3u)==3 && elrs_checksum(p,8,seed,0))return 1;
+    if(rate->sf!=5)return 0;
+    elrs_decode_plain(rate->sf,rate->symbols,symbols,8,p);
+    return (p[0]&3u)==3 && elrs_checksum(p,8,seed,0)?2:0;
+}
 /* Data from the radio, packet type 1: tells it that each piece has arrived, as StubbornReceiver::ReceiveData does.
  * Kept is the start of the data, as the radio tells the receiver its model number this way (Model Match). */
 #define ELRS_MSP_RESYNC 14u            /* ELRS_MSP_MAX_PACKAGES */

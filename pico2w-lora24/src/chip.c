@@ -397,6 +397,7 @@ static void answer_now(void) {
     answered = a.at;
     if ((int32_t)(a.at - t) < 400 || a.count > PLAN_PIECES - 1) {
         health.no_answer++;
+        health.spare = (int32_t)(a.at - t);
         return;
     }
     uint32_t zero = cyw_cycles() - (cyw_radio_newest() - at) % RING * (US / 40), start = zero + (a.at - t) * US;
