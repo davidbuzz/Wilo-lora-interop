@@ -23,6 +23,7 @@ static void terminal_help(void){
 static void terminal_text(char *out,unsigned used,const uint8_t *text,unsigned length);
 static void terminal_emit_raw(const uint8_t *text,unsigned length,const lora7_header_t *h,const lora_rx_info_t *info){
     char out[MODEM_TEXT_MAX*4+120];
+    if(h->crc)boot_listen_heard();
     float p=info->quality/1000.0f;if(p>0.999f)p=0.999f;
     if(p<0.001f)p=0.001f;
     int snr=(int)lrintf(100.0f*log10f(p/(1.0f-p)));

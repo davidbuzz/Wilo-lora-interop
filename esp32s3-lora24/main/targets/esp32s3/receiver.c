@@ -496,6 +496,7 @@ static void tx_fill_vendor_ramp(void) {
 static bool terminal_active;
 static void terminal_emit(unsigned source,const uint8_t *text,unsigned length);
 #include "modem_commands.h"
+#include "boot_listen.h"
 #include "terminal_chat.h"
 #include "beacon.h"
 
@@ -738,6 +739,7 @@ void app_main(void) {
     modem_ready=modem_ring_init();
     modem_sequence=(uint16_t)esp_random();
     elrs_restore();
+    boot_listen_start();
 
     char line[BURST_SERIAL_LINE_CAPACITY];
     int owner=-1;
@@ -747,6 +749,7 @@ void app_main(void) {
         elrs_poll();
         elrs_fly_poll();
         beacon_poll();
+        boot_listen_poll();
         if(esp_timer_get_time()>=lease_deadline)owner=-1;
         int status=burst_serial_poll_line(line,sizeof(line));
         if(!status){vTaskDelay(1);continue;}

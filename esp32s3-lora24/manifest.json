@@ -27,11 +27,11 @@
     "licenses/WPA-Supplicant.txt": "a87ac4e333d0f120408a9d814e40c3672cd27f365af89b4f2f6631f7a9338953",
     "licenses/lwIP.txt": "ef4aac92e05e87cd1cdc140870ed52206ba03d4a7fe46c1e11d7ffa6c87d252b",
     "main/CMakeLists.txt": "62cf0606bde33e4d3bd049809bff9524ee7a6645b5ac94f3b49ed0907ad77f74",
-    "main/Kconfig.projbuild": "0fb93bef39a4b86a7e84f91347901993eadcf7eab3611917e0ed031dcf3c816d",
+    "main/Kconfig.projbuild": "919ca06ba04088b3d83171ad8a5c58957dbae9df14908904ee5dafd0d2ac675d",
     "main/common/burst_gain.h": "55c7adc9970c8fcac018bcb8158744221f8a4e36c305e59891c3f2667018f003",
     "main/common/burst_limits.h": "d35db0d5636630cf1140fe712fc3fdc22adf28273b2b6d16ea41654530398c2b",
-    "main/common/burst_serial.c": "55e1788381c7de57a36eb127bdd826e343a60826dc0875479f64e750d3eec921",
-    "main/common/burst_serial.h": "176bf7921d9392965f072b6c3def41f91107c87a2952812e41f90ea423078d0b",
+    "main/common/burst_serial.c": "5eab6f84361f55ed9a5531f363f1856cc00c6701804b9d51b4660a5d02934564",
+    "main/common/burst_serial.h": "d27ea2237508dab1a0fb855be13efcc4d360509a3b16f5e34f1cfe5016aa1991",
     "main/common/css_symbol.h": "e05c3db7c5282668fab878964a8687deeff2d3f3947e1901e77094e70190bec1",
     "main/common/elrs_codec.h": "c3ab91cfded4237a773d7c3420d09bf951a35606f52d56d3bdc92988b2e24dcb",
     "main/common/elrs_link.h": "f46562c7bd4fc181ace08100ff5030e18ef568c168c5f17a9f0a12f79e858400",
@@ -57,7 +57,7 @@
     "main/diagnostics/filter_probe.h": "c4e843c7b65c7fb58d0074945891759dc7e5a7135e789577fdf1f92ea794f4d4",
     "main/diagnostics/lora_tx.h": "66651abc2576f799f8354222ee2baf3c609e683397a5b78d9547a4a0da9d3b4a",
     "main/diagnostics/modem_commands.h": "ac083a08566ee1027cf3390354194d0943f731e95529e13bdf3639d443e90e78",
-    "main/diagnostics/terminal_chat.h": "6d528aa0da728974b33b71d045580b8c705e8ef43c9641e627ad3fcaaf240d90",
+    "main/diagnostics/terminal_chat.h": "29193710f96e224e0a7de275a52e1772eb66a988b8445e1ddc99e521e159dc1c",
     "main/diagnostics/tx_led.h": "c48bc85b3d9c7a7c4743789401aaceb339939530dd1bfc82e454a7376677a195",
     "main/diagnostics/tx_probe.h": "6307252be40945eee14d6ea3a62822da8bf1fd49ec0c685393c98369b4109b23",
     "main/sdkconfig.rename": "bd86b162b7b2f0faed61df96230587990f98e27f406e1735eee9f9b8e69e1846",
@@ -69,7 +69,7 @@
     "main/targets/esp32s3/lora_chip.S": "047de86bd7dd35aa7e59996404140144ec5c5ba4f3de911fe626e6897a1b6834",
     "main/targets/esp32s3/modem_fft.S": "96fb8aecbd806f71e719024b2a0b1fca7bac3f2dff4621d33d81278d45d29f40",
     "main/targets/esp32s3/modem_vector.S": "2b6e608ef5c1d75cc91f171ce1c93f077d2b14b8521d28b5a25eb0f18a8f3fd6",
-    "main/targets/esp32s3/receiver.c": "f0edd4231e10646b42def195662c515b300ee8095e3a5db71655d7beda307756",
+    "main/targets/esp32s3/receiver.c": "423d9b7afdacee387a42bcc8660dae4c90a64b6435d972fc2ad8cd0e2fec9096",
     "main/targets/esp32s3/sram_guard.ld": "5e8247b0e406fa9fb195b03f32a12b19f91227427864d505a2190270a92e1470",
     "sdkconfig.defaults": "59a81e71d11ac2f03c82e830a6f2ff2237dfe226199ef0beb7c96b93a44d9faf",
     "sdkconfig.defaults.esp32s3": "80ad8d4516306950421247f90c87034c8c3c2ff531a4cbc8f1025abb1c061214",
@@ -87,6 +87,8 @@
     "tests/target/make_vectors.py": "7b0b82c62a0ffe82ddc1ed4f083e56fd7823e0c6e04c4a36d260724e97c9ba94",
     "tests/target/sdkconfig.defaults": "17265c57bdbe4d38d639de4b4885ae6bb7f4ecb5fe4795c752cc78c01190c359",
     "tools/firmware.py": "5cb5f66bcf9a274da17ceeda68d2f2cfe47b4d901ee80ec8ae3220ed6de574ea",
-    "tools/requirements.txt": "ec6ac5b6ed21c2bc551299cd53c1f61e84613af6dc6b5e6c118f3358ebeb1c43"
+    "tools/requirements.txt": "ec6ac5b6ed21c2bc551299cd53c1f61e84613af6dc6b5e6c118f3358ebeb1c43",
+    "main/diagnostics/boot_listen.h": "d6d410072efecf6d72ea7e70eb1299815372b8d39434c49ee076ccc3c450154b",
+    "build-listen.sh": "b6b43000caa4c3dfe78df0b7bf08bb1209844dc2c4b2455ada9a04abe825d7d3"
   }
 }

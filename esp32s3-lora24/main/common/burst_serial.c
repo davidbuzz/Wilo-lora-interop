@@ -51,6 +51,7 @@ burst_serial_port_t burst_serial_port(void) { return active_port; }
 unsigned burst_serial_baud(void) {
     return active_port == BURST_SERIAL_UART ? CONFIG_ESP_SDR_UART_BAUD : 0;
 }
+void burst_serial_use(burst_serial_port_t port) { active_port = port; }
 void burst_serial_text_mode(bool enabled) { text_mode = enabled; }
 
 static int read_port(burst_serial_port_t port, void *buffer, size_t size) {

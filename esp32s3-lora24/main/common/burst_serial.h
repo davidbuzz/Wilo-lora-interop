@@ -10,6 +10,8 @@ void burst_serial_init(void);
 int burst_serial_poll_line(char *line, size_t capacity);
 burst_serial_port_t burst_serial_port(void);
 unsigned burst_serial_baud(void);
+/* Where replies go until a command arrives. */
+void burst_serial_use(burst_serial_port_t port);
 /* Human chat accepts CR as Enter and allows pauses while typing. Raw binary
  * commands retain their existing LF/CRLF framing and three-second timeout. */
 void burst_serial_text_mode(bool enabled);

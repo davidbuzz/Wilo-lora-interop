@@ -41,6 +41,16 @@ menu "ESP-SDR transport"
         help
             Runs without a PC, at the lowest power. Serial commands pause it.
 
+    config ESP_SDR_BOOT_LISTEN
+        bool "Start in CHAT, listening, instead of the beacon or the ELRS receiver"
+        depends on IDF_TARGET_ESP32S3
+        default n
+        help
+            2439.5 MHz, SF7, 812.5 kHz, sync 0x12, inverted IQ: what the Pico 2 W
+            firmware lora_tx sends. Prints on the UART bridge and blinks the LED
+            green for every good frame. A saved ELRS binding is kept, but unused
+            until /exit.
+
     config ESP_SDR_TX_LED_GPIO
         int "Addressable RGB LED shown red while transmitting (-1 = none)"
         depends on IDF_TARGET_ESP32S3
