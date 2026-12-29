@@ -114,6 +114,11 @@ Versions and licences: [ESP32-S3](esp32s3-lora24/THIRD_PARTY_NOTICES.md), [Pico 
 [ESP32-S3 firmware](esp32s3-lora24/) · [Pico 2 W firmware](pico2w-lora24/) · [Folders and building](docs/building.md) ·
 [Research notes and test history](docs/research-notes.md)
 
+## Licence
+
+[GPL-3.0-or-later](LICENSE), as this is derived from other GPL work: see [prior art](#the-wi-fi-chips-and-prior-art). Parts by others keep
+their own licences.
+
 [#expresslrs](https://github.com/topics/expresslrs) [#elrs](https://github.com/topics/elrs) [#lora](https://github.com/topics/lora) [#wilo](https://github.com/topics/wilo)
 [#sdr](https://github.com/topics/sdr) [#software-defined-radio](https://github.com/topics/software-defined-radio) [#esp32-s3](https://github.com/topics/esp32-s3) [#esp32s3](https://github.com/topics/esp32s3)
 [#esp32s3-sdr](https://github.com/topics/esp32s3-sdr) [#esp-sdr](https://github.com/topics/esp-sdr) [#rp2350](https://github.com/topics/rp2350) [#raspberry-pi-pico-2](https://github.com/topics/raspberry-pi-pico-2)
@@ -124,3 +129,8 @@ Versions and licences: [ESP32-S3](esp32s3-lora24/THIRD_PARTY_NOTICES.md), [Pico 
 [Espressif](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitm-1/user_guide.html),
 [Raspberry Pi](https://github.com/raspberrypi/documentation/tree/master/documentation/asciidoc/microcontrollers/pico-series/images) (cropped from its pinout drawing),
 [RadioMaster](https://radiomasterrc.com/products/tx16s-mk3-radio-controller). They are not under this project's licence.</sub>
+
+## Commercial assistance
+
+Would you like commercial help with this, or with something like it? Get in contact with David Buzz:
+[davidbuzz@gmail.com](mailto:davidbuzz@gmail.com) or [@davidbuzz](https://github.com/davidbuzz) on GitHub.
