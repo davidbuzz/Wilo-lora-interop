@@ -8,8 +8,9 @@ Test results: [docs/test-5](../docs/test-5/README.md).
 | `firmware/lora_rx.uf2` | Receives only, from power-up |
 | `firmware/lora_tx.uf2` | Sends only. **Sends a numbered text every second from power-up**; `/beacon 0` stops it |
 | `firmware/lora_trx.uf2` | Receives all the time, and sends when told to. While it sends it cannot hear |
+| `firmware/lora_hop.uf2` | **Follows the S3's hopping ExpressLRS sender from power-up**; its LED is on while the S3's is green |
 
-All three are built from the same source; `src/main.c` is compiled with `LORA_RX`, `LORA_TX` or both.
+All four are built from the same source; `src/main.c` is compiled with `LORA_RX`, `LORA_TX` or both; `lora_hop` is `lora_rx` that starts with `/hop`.
 
 ## Flash
 
@@ -28,6 +29,8 @@ Open the USB serial port with any terminal program; the baud rate does not matte
 - **Received frames** are printed as `RX "text" bytes=.. cr=.. crc=ok ..`. Frames with a bad CRC are only counted.
 - `/elrs 41` prints ExpressLRS 150 Hz packets heard on channel 41 (0 to 79); `/elrs -1` returns to LoRa. Used in
   [Test 6](../docs/test-6/README.md).
+- `/hop learn` or `/hop <binding-ID bytes 2 to 5>` follows a hopping ExpressLRS transmitter over all 80 channels; see
+  [Test 7](../docs/test-7/README.md).
 - `/help` lists the commands, `/status` shows settings and counters.
 
 At the start: 2439.5 MHz, sync word 0x12, **inverted IQ**, CR 4/5, CRC on, -4 dBm. These match the S3's `CHAT` as it

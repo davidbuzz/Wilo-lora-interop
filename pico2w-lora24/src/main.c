@@ -17,19 +17,28 @@
 #include "lora_codec.h"
 #include "lora_in.h"
 #ifdef LORA_RX
-#include "elrs_codec.h"           /* from ../../esp32s3-lora24/main/common */
+#include "elrs_codec.h"           /* these three from ../../esp32s3-lora24/main/common */
+#include "elrs_link.h"
+#include "elrs_out.h"
 #endif
 #include "radio.h"              /* made from chip.c */
 
 #if defined LORA_RX && defined LORA_TX
 #define NAME "lora_trx"
+#elif defined LORA_HOP            /* lora_rx that starts with /hop, for the S3's test sender */
+#define NAME "lora_hop"
 #elif defined LORA_RX
 #define NAME "lora_rx"
 #else
 #define NAME "lora_tx"
 #endif
 
-static air_t air = {.half_mhz = 4879, .sync = 0x12, .invert = 1, .dbm = -4, .gain = 2};
+#ifdef LORA_HOP
+enum { GAIN = 1 };
+#else
+enum { GAIN = 2 };
+#endif
+static air_t air = {.half_mhz = 4879, .sync = 0x12, .invert = 1, .dbm = -4, .gain = GAIN};
 static bool ok(const char *what, int e, int result) {
     if (!e)
         e = result < 0 ? result : 0;
@@ -79,13 +88,105 @@ typedef struct {
 static block_t in[IN];
 static heard_t heard[HEARD];
 static volatile uint32_t in_w, in_r, heard_w, heard_r, unread;
-static volatile bool again;     /* the settings are new: core 1 starts over */
+static volatile bool again = true; /* the settings are new: core 1 starts over */
 static volatile uint32_t level; /* mean power of the samples, slowly falling; full scale is 65025 */
 static bool listening = true;
-static int elrs_channel = -1;   /* 0 to 79: ExpressLRS 150 Hz packets on 2400.4 + n MHz */
+#ifdef LORA_HOP
+static int elrs_channel = ELRS_SYNC_CHANNEL;
+#else
+static int elrs_channel = -1;
+#endif
+                                /* 0 to 79: ExpressLRS 150 Hz packets on 2400.4 + n MHz */
 static uint32_t in_us;          /* time of the block in work, 1 MS/s, from its number */
 
+/* ---- following an ExpressLRS transmitter's hops. Core 1 runs the link and says when to tune where;
+ * core 0 passes that on; the chip does it on time, see hop_check() in chip.c. ---- */
+enum { GUARD_US = 100 };        /* retune this long after the end of a packet */
+#ifdef LORA_HOP
+static bool following = true, packets;
+static uint8_t uid[4] = {0x39, 0x85, 0x57, 0x9d};       /* phrase "buzz-bench-test-6" */
+#else
+static bool following, packets = true;
+static uint8_t uid[4];
+#endif
+                                /* binding-ID bytes 2 to 5; all 0 = learn them from the air */
+static elrs_link_t link;
+static elrs_rc_t sticks;
+static int64_t now_us;          /* in_us without the wrap */
+static int tuned = -1, armed = -1;
+static int64_t armed_at;
+static volatile uint32_t wish_number, wish_at, wish_channel;
+static volatile bool follow_green;     /* the S3's LED is green now, see etx_colour() in elrs_tx.h */
+static volatile uint32_t follow_good, follow_other, follow_stray;
+
+static void follow_start(void) {
+    elrs_link_start(&link, 8);
+    if (uid[0] | uid[1] | uid[2] | uid[3])
+        elrs_link_bind(&link, uid);
+    elrs_rc_start(&sticks);
+    tuned = armed = -1;
+    follow_good = follow_other = follow_stray = 0;
+}
+
+static void follow_arm(int channel, int64_t at) {
+    armed = channel, armed_at = at;
+    wish_at = (uint32_t)at, wish_channel = channel;
+    __dmb();
+    wish_number++;
+}
+
+static void follow_block(void) {        /* once per block of 256 us */
+    int64_t change;
+    elrs_link_check(&link, now_us);
+    elrs_learn_step(&link);
+    elrs_rc_check(&sticks, now_us);
+    if (armed >= 0 && now_us >= armed_at)
+        tuned = armed, armed = -1;
+    int64_t since = now_us - link.end;
+    uint32_t slot = link.count + (uint32_t)(since > 0 ? (since + (int)link.period - 1) / (int)link.period : 0);
+    follow_green = link.state == ELRS_TRACK && now_us - link.good < 300000 && elrs_place(&link, slot) / 16 % 3 == 1;
+    int here = elrs_link_channel(&link, now_us, GUARD_US, &change);
+    if (here != tuned) {
+        /* a packet's small correction of the clock, just after the retune, must not take us back */
+        bool settled = tuned < 0 || link.state != ELRS_TRACK || now_us - armed_at > 1000;
+        if (armed != here && settled)
+            follow_arm(here, now_us);
+        return;
+    }
+    if (link.state != ELRS_TRACK)
+        return;
+    int64_t after;
+    int next = elrs_link_channel(&link, change + 1000, GUARD_US, &after);
+    int64_t moved = change - armed_at;
+    if (next != here && (armed != next || moved > 200 || moved < -200))
+        follow_arm(next, change);
+}
+
+static void follow_packet(const uint8_t *symbols) {
+    uint8_t p[8];
+    if (elrs_decode(symbols, 8, p) > 3) {
+        follow_stray++;
+        return;
+    }
+    int64_t at = now_us + in_place;
+    if (!elrs_link_packet(&link, p, at)) {
+        follow_other++;
+        return;
+    }
+    follow_good++;
+    if (link.state != ELRS_TRACK)
+        return;
+    elrs_rc_slot(&sticks, link.count);
+    if ((p[0] & 3) == 0)
+        elrs_rc_packet(&sticks, p, link.count, link.wide, link.ratio, at);
+}
+
 static void on_packet(const uint8_t *data, const lora7_header_t *h, const in_info_t *info) {
+    if (following) {
+        follow_packet(data);
+        if (!packets)
+            return;
+    }
     if (heard_w - heard_r == HEARD) {
         unread++;
         return;
@@ -94,7 +195,7 @@ static void on_packet(const uint8_t *data, const lora7_header_t *h, const in_inf
     memcpy(t->data, data, h->length);
     t->length = h->length, t->cr = h->cr, t->crc = h->crc, t->corrected = h->corrected;
     t->info = *info, t->level = level, t->at = in_us + in_place;
-    t->channel = elrs_channel;
+    t->channel = following ? tuned : elrs_channel;
     __dmb();
     heard_w++;
 }
@@ -107,6 +208,8 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
             in_start(on_packet, air.sync, air.invert);
             if (elrs_channel >= 0)
                 in_fixed(elrs_symbols(8), -100000);
+            if (following)
+                follow_start();
             __dmb();
             again = false;
         }
@@ -125,7 +228,10 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
         power /= SAMPLES / 8;
         level = power > level ? power : level - (level >> 5);
         in_us = b->number * SAMPLES;
+        now_us += (int32_t)(in_us - (uint32_t)now_us);
         in_samples(b->iq, SAMPLES);
+        if (following)
+            follow_block();
         __dmb();
         in_r++;
     }
@@ -151,12 +257,44 @@ static void take_blocks(void) {
         listening = ok("receive", k, 0);
 }
 
+static void follow_poll(void) { /* core 0 */
+    static uint32_t passed, report_at, last_good;
+    static bool lit;
+    if (lit != (following && follow_green))
+        radio_led(lit = !lit);
+    if (!following)
+        return;
+    if (wish_number != passed) {
+        passed = wish_number;
+        __dmb();
+        hop_t h = {.at = wish_at, .half_mhz = 4801 + 2 * wish_channel};
+        h.check = h.at ^ h.half_mhz ^ HOP_CHECK;
+        if (!ok("hop", radio_write_hop(&h), 0))
+            following = false;
+    }
+    uint32_t ms = to_ms_since_boot(get_absolute_time());
+    if ((int32_t)(ms - report_at) < 0)
+        return;
+    report_at = ms + 1000;
+    uint32_t good = follow_good;
+    unsigned silent = elrs_silent(link.ratio), count = link.count + (uint32_t)((now_us - link.end) / link.period);
+    static const char *const names[] = {"search", "learn", "follow"};
+    printf("HOP %s uid=%02x%02x%02x%02x packets=%lu quality=%u%% total=%lu other=%lu damaged=%lu sticks=%u,%u,%u,%u arm=%u %s\n",
+           names[link.state], link.uid[0], link.uid[1], link.uid[2], link.uid[3], good - last_good,
+           link.state == ELRS_TRACK ? elrs_rc_quality(&sticks, count, silent) : 0, good, follow_other, follow_stray,
+           sticks.channel[0], sticks.channel[1], sticks.channel[2], sticks.channel[3], sticks.channel[4],
+           sticks.live ? "live" : "failsafe");
+    last_good = good;
+}
+
 static void print_packets(void) {
     while (heard_r != heard_w) {
         __dmb();
         const heard_t *t = &heard[heard_r % HEARD];
-        radio_led(true);
-        led_until(RX_PULSE);
+        if (!following) {
+            radio_led(true);
+            led_until(RX_PULSE);
+        }
         if (elrs_channel >= 0) {
             uint8_t p[8];
             unsigned wrong = elrs_decode(t->data, 8, p);
@@ -221,10 +359,10 @@ static void status(void) {
            air.invert ? "inverted" : "normal");
 #ifdef LORA_RX
     printf("; rx %s gain=%u level=%.0fdBFS packets=%lu syncs=%lu headers=%lu bad_header=%lu bad_crc=%lu gaps=%lu "
-           "late=%lu lost=%lu behind=%lu waiting=%lu unread=%lu",
+           "late=%lu lost=%lu behind=%lu waiting=%lu unread=%lu hops=%lu hop_worst=%luus hop_errors=%lu",
            listening ? "on" : "off", air.gain, 10 * log10f((level + 1) / 65025.f), in_stats.packets, in_stats.syncs,
            in_stats.headers, in_stats.header_fail, in_stats.crc_fail, in_stats.gaps, h.late, h.lost, h.behind,
-           in_w - in_r, unread);
+           in_w - in_r, unread, h.hops, h.hop_worst, h.hop_errors);
 #endif
 #ifdef LORA_TX
     printf("; tx power=%ddBm cr=4/%u repeat=%u beacon=%lums frames=%lu pieces=%lu late=%lu worst=%lucycles", air.dbm,
@@ -246,6 +384,8 @@ static void help(void) {
            "  /gain N          0 to 7, 3 dB each\n"
            "  /rx 0|1          stop or start receiving\n"
            "  /elrs CH         hear ExpressLRS 150 Hz packets on channel 0 to 79, -1 = LoRa again\n"
+           "  /hop ID          follow an ExpressLRS transmitter: binding-ID bytes 2 to 5 in hex, or learn\n"
+           "  /packets 0|1     print every ExpressLRS packet\n"
 #endif
            "  /freq MHZ        middle of the channel, in steps of 0.5\n"
            "  /iq 0|1          1 = inverted\n"
@@ -320,6 +460,26 @@ static void command(char *line) {
         if (!number(arg, -1, 79, &v))
             return;
         elrs_channel = v;
+        following = false;
+    } else if (!strcmp(line, "/hop")) {
+        char *end;
+        unsigned long id = strtoul(arg, &end, 16);
+        if (!strcmp(arg, "learn"))
+            id = 0;
+        else if (end - arg != 8 || *end) {
+            printf("ERROR /hop learn, or /hop and binding-ID bytes 2 to 5 as 8 hex digits\n");
+            return;
+        }
+        for (int k = 0; k < 4; k++)
+            uid[k] = id >> (24 - 8 * k);
+        if (id)
+            air.invert = uid[3] & 1;
+        elrs_channel = ELRS_SYNC_CHANNEL;
+        following = true;
+    } else if (!strcmp(line, "/packets")) {
+        if (!number(arg, 0, 1, &v))
+            return;
+        packets = v;
     } else if (!strcmp(line, "/rx")) {
         if (!number(arg, 0, 1, &v))
             return;
@@ -376,6 +536,8 @@ int main(void) {
         } else if (c >= 0 && n < sizeof line - 1)
             line[n++] = c;
 #ifdef LORA_RX
+        take_blocks();
+        follow_poll();
         take_blocks();
         print_packets();
 #endif

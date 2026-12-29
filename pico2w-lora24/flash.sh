@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: flash.sh lora_rx|lora_tx|lora_trx
+# usage: flash.sh lora_rx|lora_tx|lora_trx|lora_hop
 # A Pico that runs one of these (or cyw43-fun's sdr) goes to BOOTSEL by itself: its port is opened at
 # 1200 baud. With anything else on it, hold BOOTSEL while plugging it in, then run this.
 PT=${PICOTOOL:-$HOME/pico2w-lora/tools-bin/picotool/picotool}

@@ -31,7 +31,8 @@ CYW_CALL(void, led, bool on) {
 
 /* ---- receiving -------------------------------------------------------------------------------- */
 CYW_QUEUE(block_t, blocks, 48);
-static uint32_t at, number, part;
+CYW_SHARED(hop_t, hop);
+static uint32_t at, number, part, hopped;
 static bool on, going, half;
 
 #define NEXT()                                                                                     \
@@ -114,8 +115,47 @@ CYW_CALL(void, stop) {
     cyw_radio_capture_stop();
 }
 
+static block_t b;
+
+static void part_done(void) {
+    at = (at + LONG) % RING;
+    if (++part < SAMPLES / PART)
+        return;
+    part = 0;
+    b.number = number++;
+    health.blocks++;
+    if (!cyw_push(blocks, &b))
+        health.lost++;
+}
+
+/* Retunes when the time in `hop` has come. The ring turns over once or more meanwhile. The clock of
+ * the CPU tells how often, and the parts that are gone go to the Pico as silence: its count of
+ * samples stays the time. */
+static void hop_check(void) {
+    hop_t h = hop;
+    if (h.check != (h.at ^ h.half_mhz ^ HOP_CHECK) || h.at == hopped ||
+        (int32_t)(number * SAMPLES + part * PART - h.at) < 0)
+        return;
+    hopped = h.at;
+    uint32_t t = cyw_cycles(), from = cyw_radio_newest();
+    half = h.half_mhz & 1;
+    if (cyw_radio_tune(half ? h.half_mhz / 2 : h.half_mhz / 2 - 1) < 0)
+        health.hop_errors++;
+    cyw_wait_us(10);
+    t = cyw_cycles() - t;
+    uint32_t to = cyw_radio_newest(), gone = t / (US / 40);     /* samples, almost */
+    gone += (int32_t)((((to - from) - gone + RING / 2) % RING)) - RING / 2;
+    health.hops++;
+    if (t / US > health.hop_worst)
+        health.hop_worst = t / US;
+    uint32_t ahead = (from - at) % RING + gone;                 /* from our place to the newest */
+    for (uint32_t k = ahead / LONG; k; k--) {
+        memset(b.iq + 2 * PART * part, 0x80, 2 * PART);
+        part_done();
+    }
+}
+
 void cyw_loop(void) {
-    static block_t b;
     if (!on)
         return;
     if (!going) {               /* from the newest sample on, and at an even place for down_half() */
@@ -137,14 +177,8 @@ void cyw_loop(void) {
             return;
         }
         (half ? down_half : down_whole)(at, b.iq + 2 * PART * part);
-        at = end;
-        if (++part == SAMPLES / PART) {
-            part = 0;
-            b.number = number++;
-            health.blocks++;
-            if (!cyw_push(blocks, &b))
-                health.lost++;
-        }
+        part_done();
+        hop_check();
     }
 }
 

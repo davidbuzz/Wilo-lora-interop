@@ -8,7 +8,7 @@ include($ENV{CYW43_FUN_PATH}/cyw43_fun.cmake)
 
 cyw_add_program(radio SOURCES src/chip.c src/tones.c HEADERS src/block.h INCLUDES src RADIO OPTIONS -O3)
 
-function(lora name)             # lora(name LORA_RX LORA_TX): one main.c, three firmwares
+function(lora name)             # lora(name LORA_RX LORA_TX): one main.c, four firmwares
   add_executable(${name} src/main.c src/lora_in.c src/lora_codec.c)
   target_compile_definitions(${name} PRIVATE ${ARGN})
   target_compile_options(${name} PRIVATE -O3 -Wall)
@@ -21,3 +21,4 @@ endfunction()
 lora(lora_rx LORA_RX)
 lora(lora_tx LORA_TX)
 lora(lora_trx LORA_RX LORA_TX)
+lora(lora_hop LORA_RX LORA_HOP)
