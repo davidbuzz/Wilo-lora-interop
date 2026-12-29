@@ -30,6 +30,10 @@
 static struct {uint8_t version,uid[4],invert,output,bound;} elrs_saved={.version=1,.output=1};
 static const uint8_t *elrs_saved_uid(void){return elrs_saved.uid;}
 static elrs_rc_t elrs_rc;
+/* The model number the radio gave this receiver, kept in flash. 0xff, as in a new receiver: Model Match off */
+static uint8_t elrs_model=0xff;
+static int elrs_model_new=-1;static int64_t elrs_model_at;
+static bool elrs_mine(const elrs_link_t *l){return l->mask==(~elrs_model&0x3fu);}
 static int64_t elrs_fly_at,elrs_show_until,elrs_show_at,elrs_quality_at;
 static unsigned elrs_fly_failures;
 static wdt_hal_context_t elrs_dog=RWDT_HAL_CONTEXT_DEFAULT();
@@ -85,22 +89,34 @@ static void elrs_restore(void){
     if(nvs_open("elrs",NVS_READONLY,&h)!=ESP_OK)return;
     typeof(elrs_saved) found;
     if(nvs_get_blob(h,"receiver",&found,&n)==ESP_OK && n==sizeof(found) && found.version==1 && found.output<=2 && found.invert<=1)elrs_saved=found;
+    (void)nvs_get_u8(h,"model",&elrs_model);
     nvs_close(h);
 }
 static bool elrs_save(void){
+#if CONFIG_ESP_SDR_BOOT_FOLLOW
+    return false;                       /* what it learned is not a binding */
+#endif
     nvs_handle_t h;
     if(nvs_open("elrs",NVS_READWRITE,&h)!=ESP_OK)return false;
     bool ok=nvs_set_blob(h,"receiver",&elrs_saved,sizeof(elrs_saved))==ESP_OK && nvs_commit(h)==ESP_OK;
     nvs_close(h);return ok;
 }
+static bool elrs_save_model(void){
+    nvs_handle_t h;
+    if(nvs_open("elrs",NVS_READWRITE,&h)!=ESP_OK)return false;
+    const bool ok=nvs_set_u8(h,"model",elrs_model)==ESP_OK && nvs_commit(h)==ESP_OK;
+    nvs_close(h);return ok;
+}
 static bool elrs_bound(void){return elrs_saved.bound;}
 static void elrs_fly_pause(void){elrs_fly_at=esp_timer_get_time()+ELRS_AGAIN_US;}
 static void elrs_reply_heard(const uint8_t *p);
+static void elrs_reply_snr(unsigned quality);
 static void elrs_fly_packet(const uint8_t *p,int64_t at){
-    if((p[0]&3u)==0)elrs_reply_heard(p);
+    elrs_reply_heard(p);
     const elrs_link_t *l=&elrs_link;
     elrs_rc_slot(&elrs_rc,l->count);
-    if((p[0]&3u)==0 && l->state==ELRS_TRACK &&
+    /* With Model Match, a radio's sticks are only for the receiver with its model number, as in ExpressLRS */
+    if((p[0]&3u)==0 && l->state==ELRS_TRACK && (elrs_mine(l) || !l->bound) &&
        elrs_rc_packet(&elrs_rc,p,l->count,l->wide,l->ratio,at))elrs_output_channels();
 }
 static void elrs_fly_start(void){
@@ -135,6 +151,23 @@ static void elrs_fly_poll(void){
         return;
     }
     elrs_feed();
+#if CONFIG_ESP_SDR_BOOT_FOLLOW
+    static int64_t other_at;            /* nothing heard for 5 s: the other I/Q setting */
+    if(!other_at || elrs_link.state!=ELRS_SEARCH)other_at=now+5000000;
+    if(elrs_link.state==ELRS_TRACK && elrs_link.track_got>=200){memcpy(elrs_saved.uid,elrs_link.uid,4);elrs_saved.invert=lora_phy.invert;}
+    if(elrs_model_new>=0 && now>=elrs_model_at){            /* the radio has had its confirmation by now */
+        elrs.fly=false;while(elrs_replying)vTaskDelay(1);
+        if(modem_idle()){
+            elrs_model=elrs_model_new;elrs_model_new=-1;char h[48];
+            snprintf(h,sizeof(h),"ELRSMODEL %u saved=%u\n",elrs_model,elrs_save_model());reply(h);
+        }
+        elrs_fly_start();return;
+    }
+    if(now>=other_at){                  /* with Model Match it needs two SYNC packets: keep the first */
+        uint8_t maybe[4];memcpy(maybe,elrs_link.maybe,4);
+        other_at=0;elrs_saved.invert^=1u;elrs_fly_start();memcpy(elrs_link.maybe,maybe,4);return;
+    }
+#endif
     /* Packets are timed on the link's clock, so failsafe is too. */
     int64_t link=elrs_now();
     if(elrs_rc_check(&elrs_rc,link))elrs_output_link(0);
@@ -203,6 +236,8 @@ static bool elrs_fly_command(const char *line){
         if(!n)for(;;){}
         if(n==1)(void)modem_ring_stop();
         else{vTaskSuspendAll();esp_rom_delay_us(12000);(void)xTaskResumeAll();} /* the decoder falls behind */
+    }else if(sscanf(line,"ELRSGAIN %u %c",&n,&extra)==1 && n<=83){ /* without a stop; 83: the hardware's own control */
+        gain_mode=n==83?GAIN_HARDWARE:GAIN_MANUAL;gain_code=n==83?40:n;elrs_gain_fixed=true;gain_apply();reply("OK\n");
     }else if(!strcmp(line,"ELRSPIN"))elrs_pin_test();
     else return false;
     return true;

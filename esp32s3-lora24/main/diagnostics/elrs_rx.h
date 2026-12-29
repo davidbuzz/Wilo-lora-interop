@@ -29,6 +29,7 @@
 static unsigned elrs_method=2,elrs_guard=40; /* retune this many us after a packet ends */
 static struct {unsigned bytes;bool automatic,hop,fly;int64_t change_at;} elrs; /* fly: elrs_fly.h */
 static void elrs_fly_packet(const uint8_t *,int64_t);
+static void elrs_reply_snr(unsigned);
 static void elrs_watch(bool);
 static unsigned elrs_gaps,elrs_restarts,elrs_nudges;
 static volatile bool elrs_replying; /* elrs_reply.h has the radio */
@@ -62,6 +63,7 @@ static unsigned elrs_cores=1;
 static int64_t elrs_first_began,elrs_last_began;
 #endif
 /* The same with the whole receiver on its own core. */
+static volatile uint64_t elrs_power;static volatile uint32_t elrs_power_of,elrs_full;
 IRAM_ATTR static void elrs_raw(const uint32_t *words,unsigned first,unsigned count){
     static unsigned turn,odd;
 #if CONFIG_ESP_SDR_BOOT_FOLLOW
@@ -73,6 +75,11 @@ IRAM_ATTR static void elrs_raw(const uint32_t *words,unsigned first,unsigned cou
         elrs_last_began=began;
     }
 #endif
+    /* Level at the ADC: power, and how many samples are at full scale (10 bits each for I and Q) */
+    if(count>=512)for(unsigned k=0;k<16;k++){
+        const uint32_t w=words[(first+k*29u)&16383u];const int i=(int32_t)(w<<22)>>22,q=(int32_t)(w<<12)>>22;
+        elrs_power+=i*i+q*q;elrs_power_of++;elrs_full+=i>500 || i<-500 || q>500 || q<-500;
+    }
     odd+=count;elrs_samples+=odd/4;odd&=3;uint32_t s=elrs_samples;
     lora_rx_raw(words,first,count);
     if(!(++turn&1u)){
@@ -126,6 +133,43 @@ static void elrs_correct(void){
     if(elrs_link.state==ELRS_TRACK)elrs_pll[here].cap=(elrs_pll[here].cap+step)&511u;
     else{for(unsigned k=0;k<ELRS_CHANNELS;k++)elrs_pll[k].cap=(elrs_pll[k].cap+step)&511u;elrs_load(here,0);}
 }
+/* Gain. The chip's own control is made for Wi-Fi bursts and costs 10 dB of SNR on LoRa (test 10), so set it here, just
+ * after a retune, when nothing is being sent. One step of the gain is about 1 dB. While searching it
+ * must not change, as nobody knows when a packet comes: a change in the middle spoils it. */
+#define ELRS_GAIN_MOST 70u
+#define ELRS_GAIN_SEARCH 45u
+static bool elrs_gain_fixed;           /* by ELRSGAIN */
+static float elrs_level=1;             /* power at the ADC over the last hop */
+static float elrs_level_sum;static unsigned elrs_level_of; /* the same, summed in dB since the last report */
+static unsigned elrs_clipped;          /* and samples at full scale, per mille */
+/* Signal strength in dBm, APPROXIMATE: right to about 6 dB. `gain` is the level in dB measured at gains 0, 5, ... 50 from a
+ * TX16S that did not move; from there on 0.85 dB a step. The zero point is not calibrated: it is what 10 mW gives in
+ * free space at 10, 30 and 50 cm (test 10). */
+static float elrs_dbm_mean;
+static float elrs_dbm(void){
+    static const float gain[]={8.f,16.5f,15.8f,18.8f,22.3f,24.9f,29.3f,33.1f,37.5f,42.1f,49.8f};
+    const unsigned g=gain_code,k=g/5;
+    const float at=g>=50?gain[10]+.85f*(g-50):gain[k]+(gain[k+1]-gain[k])*(g%5)/5.f;
+    return 10.f*log10f(elrs_level)-at-25.f;
+}
+static void elrs_gain(void){
+    const uint32_t of=elrs_power_of,full=elrs_full;const uint64_t power=elrs_power;
+    if(of<200)return;
+    elrs_power=0;elrs_power_of=elrs_full=0;elrs_level=(float)power/of+1;elrs_clipped=full*1000u/of;
+    elrs_level_sum+=10.f*log10f(elrs_level);elrs_level_of++;
+    /* smoothed as ExpressLRS does, which takes 1/32 of every packet: a hop is 4 packets */
+    if(gain_mode==GAIN_MANUAL)elrs_dbm_mean=elrs_link.state==ELRS_TRACK && elrs_dbm_mean<0?elrs_dbm_mean+(elrs_dbm()-elrs_dbm_mean)/8:elrs_link.state==ELRS_TRACK?elrs_dbm():0;
+    if(elrs_gain_fixed)return;
+    int next=gain_mode==GAIN_MANUAL?(int)gain_code:(int)ELRS_GAIN_SEARCH;
+    if(elrs_link.state!=ELRS_TRACK)next=ELRS_GAIN_SEARCH;
+    else if(elrs_clipped>20)next-=8;
+    else if(elrs_level>50000)next-=3;
+    else if(elrs_level<6000)next+=3;
+    if(next<0)next=0;
+    if(next>(int)ELRS_GAIN_MOST)next=ELRS_GAIN_MOST;
+    if(gain_mode==GAIN_MANUAL && next==(int)gain_code)return;
+    gain_mode=GAIN_MANUAL;gain_code=next;gain_apply();
+}
 static void elrs_hop(void *unused){
     (void)unused;
     if(!elrs.hop)return;
@@ -138,6 +182,7 @@ static void elrs_hop(void *unused){
         elrs_tune(mhz,elrs_method);elrs_mhz=mhz;elrs_hops++;
         unsigned took=(unsigned)(elrs_now()-begin);if(took>elrs_tune_max)elrs_tune_max=took;
     }
+    if(elrs.fly)elrs_gain();
     int64_t wait=change-elrs_now();
     if(wait<0 && (unsigned)-wait>elrs_late_max)elrs_late_max=(unsigned)-wait;
     (void)esp_timer_start_once(elrs_timer,wait<50?50:wait>50000?50000:wait);
@@ -171,7 +216,12 @@ static bool elrs_listen(void){
         elrs_first_began=0;
 #endif
         elrs_mhz=frequency_mhz;elrs_tune_max=elrs_late_max=0;elrs_report_at=0;elrs_link_start(&elrs_link,elrs.bytes);
+#if CONFIG_ESP_SDR_BOOT_FOLLOW /* not bound: starts at once if it hears the last radio again, learns any other */
+        memcpy(elrs_link.uid,elrs_saved_uid(),4);elrs_order(elrs_link.uid,elrs_link.order);
+        elrs_link.known=(elrs_link.uid[0]|elrs_link.uid[1]|elrs_link.uid[2]|elrs_link.uid[3])!=0;
+#else
         if(elrs.fly)elrs_link_bind(&elrs_link,elrs_saved_uid());
+#endif
     }
     modem_ring_decoder_sink(hop?elrs_block:lora_rx_block);modem_ring_decoder_reset(hop?elrs_gap:lora_rx_discontinuity);
     modem_ring_raw_sink(hop && elrs_cores==1?elrs_raw:NULL);
@@ -193,11 +243,11 @@ static void elrs_hop_frame(const uint8_t *p,unsigned wrong,uint32_t samples,cons
     int32_t error=(int32_t)((at-next.end)%(int32_t)next.period);
     if(error>(int32_t)next.period/2)error-=next.period;
     bool good=elrs_link_packet(&next,p,at);
-    if(!good)return;
+    if(!good){memcpy(elrs_link.maybe,next.maybe,4);return;}   /* Model Match: the first of two SYNC packets */
     unsigned mhz=elrs_mhz;bool begin=next.state!=elrs_link.state;
     portENTER_CRITICAL(&elrs_lock);elrs_link=next;portEXIT_CRITICAL(&elrs_lock);
     elrs.automatic=false;
-    if(elrs.fly){elrs_fly_packet(p,at);return;}
+    if(elrs.fly){elrs_reply_snr(info->quality);elrs_fly_packet(p,at);return;}
     if(begin){elrs_report_at=0;}
     char h[200];unsigned used=snprintf(h,sizeof(h),"ELRSHOPRX %" PRIu32 " %u %u %u.4 %" PRId32 " %u %u %" PRId32 " ",
         (uint32_t)(esp_timer_get_time()/1000),next.state,(unsigned)(next.count&255u),mhz+2u,info->cfo,info->quality,wrong,error);
@@ -224,7 +274,8 @@ static void elrs_hop_poll(void){
     step=elrs_place(&elrs_link,elrs_link.count+(uint32_t)(since>0?(since+(int)elrs_link.period-1)/(int)elrs_link.period:0))/16u%3u;
 #endif
     bool heard=elrs_link.state==ELRS_TRACK && now-elrs_link.good<300000;
-    elrs_led(heard && step<3?step+1:!heard && elrs.fly && !step); /* bound, no radio: red blink */
+    if(elrs_link.state==ELRS_LEARN)elrs_led(now/60000&1?3:0); /* working out the hop order: quick blue flicker */
+    else elrs_led(heard && step<3?step+1:!heard && elrs.fly && !step); /* no radio: red blink */
     if(elrs.fly)return;
     if(elrs_report_at && now<elrs_report_at)return;
     /* Packets sent so far, by the link's clock. */

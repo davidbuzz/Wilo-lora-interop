@@ -62,12 +62,12 @@ menu "ESP-SDR transport"
             next start. The LED cycles red, green, blue.
 
     config ESP_SDR_BOOT_FOLLOW
-        bool "Start following the Pico 2 W's hopping sender of test 9"
+        bool "Start following any 150 Hz ExpressLRS transmitter"
         depends on IDF_TARGET_ESP32S3 && !ESP_SDR_BOOT_LISTEN && !ESP_SDR_BOOT_HOP
         default n
         help
-            The ExpressLRS receiver, bound to the test sender's made-up ID and
-            without an output pin. A saved binding is kept, but not used. The
+            The ExpressLRS receiver, which learns the first transmitter it hears,
+            without an output pin. It answers only the test sender of test 9. A saved binding is kept, but not used. The
             LED cycles red, green, blue in step with the sender's.
 
     config ESP_SDR_TX_LED_GPIO

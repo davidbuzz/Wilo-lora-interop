@@ -121,6 +121,7 @@ IRAM_ATTR static void packet(const uint8_t *symbols,uint32_t end){
     count.packets++;
     if(link_.state!=ELRS_TRACK)return;
     elrs_rc_slot(&rc,link_.count);
+    if(!link_.matched)return;       /* Model Match is on, and this receiver has no model number: as in ExpressLRS */
     if((p[0]&3u) || !elrs_rc_packet(&rc,p,link_.count,link_.wide,link_.ratio,at))return;
     uint32_t n=sticks_at+1;
     memcpy(sticks[n&3u],rc.channel,sizeof(rc.channel));MEMW();sticks_at=n;MEMW();

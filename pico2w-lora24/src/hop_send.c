@@ -2,8 +2,7 @@
  * Tests 9 and 9a: the Pico 2 W is an ExpressLRS 3.x transmitter, 150 Hz, hopping over 80 channels, from power-up.
  * Bench use only: throttle down, disarmed, lowest power, made-up binding phrase "buzz-bench-test-6".
  * The Pico makes each packet's pieces up to three slots ahead; the Wi-Fi chip plays them on time.
- * One slot in 16 stays empty for the receiver's answer (9a). Core 1 decodes it, and its running number goes
- * back to the receiver as channel 4, so that both sides know that both directions work. */
+ * One slot in 16 stays empty for the receiver's answer (9a). Core 1 decodes it: ExpressLRS link statistics. */
 #include <stdio.h>
 #include <string.h>
 #include "hardware/clocks.h"
@@ -42,7 +41,7 @@ static void on_reply(const uint8_t *symbols, const lora7_header_t *h, const in_i
 }
 
 static void __not_in_flash_func(receiver)(void) {
-    in_start(on_reply, 0x12, uid[3] & 1);
+    in_start(on_reply, 0x12, ELRS_INVERT(uid));
     in_fixed(elrs_symbols(8), -100000);
     uint32_t number = 0;
     while (true) {
@@ -78,7 +77,6 @@ static void make(uint32_t slot) {
     uint32_t count = FIRST + slot, at = slot % PLAN_SLOTS;
     uint8_t p[8];
     sender.stick[0] = count * 3 & 1023, sender.stick[1] = 1023 - (count & 1023);       /* ramps, to be checked */
-    sender.stick[3] = answered() ? reply[6] << 2 | 1 : 512;
     bool send = elrs_send_packet(&sender, count, p);
     plan_t plan = {.slot = slot, .what = send ? PLAN_SEND : PLAN_RECEIVE};
     plan.mhz = (send ? 2403 : 2400) + elrs_send_channel(&sender, count);
@@ -86,7 +84,7 @@ static void make(uint32_t slot) {
     plan.led = answered() ? elrs_send_place(count) / 16 % 3 == 1 : slot >> 3 & 1;
     if (send) {
         static bool head[PLAN_SLOTS];
-        f.air.invert = uid[3] & 1, f.count = elrs_symbols(8);
+        f.air.invert = ELRS_INVERT(uid), f.count = elrs_symbols(8);
         elrs_encode(p, 8, f.symbols);
         unsigned from = head[at] ? TONES_HEAD : 0;
         unsigned n = (from ? tones_pieces_after : tones_pieces)(made, PLAN_PIECES - 1, &f, TONES_ELRS);
@@ -131,9 +129,9 @@ int main(void) {
             report_at = to_ms_since_boot(get_absolute_time()) + 1000;
             cyw_check(radio_read_health(&h));
             printf("HOPTX slot=%lu packets=%lu missed=%lu late_pieces=%lu worst=%lucycles hops=%lu retune=%luus "
-                   "errors=%lu make=%luus | replies=%lu (+%lu) wrong=%lu syncs=%lu listened=%lu load=%luus back=%luus number=%u quality=%u%%\n",
+                   "errors=%lu make=%luus | replies=%lu (+%lu) wrong=%lu syncs=%lu listened=%lu load=%luus back=%luus quality=%u%% snr=%.1f rssi=-%u match=%u\n",
                    playing, h.frames, h.missed, h.tx_late, h.tx_worst, h.hops, h.hop_worst, h.hop_errors, worst, replies,
-                   replies - replies_before, wrong, in_stats.syncs, h.received, h.load, h.back, reply[6], reply[4]);
+                   replies - replies_before, wrong, in_stats.syncs, h.received, h.load, h.back, reply[4] & 127, (int8_t)reply[5] / 4., reply[2] & 127, reply[3] >> 7);
             worst = 0, replies_before = replies;
         }
     }

@@ -92,7 +92,7 @@ static void elrs_transmit(unsigned seconds,uint32_t id,unsigned channel){
         if(esp_timer_create(&args,&etx_timer)!=ESP_OK){reply("ERR elrs_tx_timer\n");return;}
     }
     const lora_phy_t phy=lora_phy;
-    (void)lora_phy_bandwidth(812);lora_phy.sync=0x12;lora_phy.invert=uid[3]&1u;
+    (void)lora_phy_bandwidth(812);lora_phy.sync=0x12;lora_phy.invert=ELRS_INVERT(uid);
     memset(&etx,0,sizeof(etx));etx.fixed=channel;
     elrs_send_start(&etx.send,uid,4);
     etx.first=ELRS_PER_HOP*(4u*ELRS_PLACES-1u);         /* one hop before the sync channel */

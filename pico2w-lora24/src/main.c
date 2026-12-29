@@ -302,11 +302,12 @@ static void follow_poll(void) { /* core 0 */
     uint32_t good = follow_good;
     unsigned silent = elrs_silent(link.ratio), count = link.count + (uint32_t)((now_us - link.end) / link.period);
     static const char *const names[] = {"search", "learn", "follow"};
-    printf("HOP %s iq=%d uid=%02x%02x%02x%02x packets=%lu quality=%u%% total=%lu other=%lu damaged=%lu sticks=%u,%u,%u,%u arm=%u %s\n",
+    printf("HOP %s iq=%d uid=%02x%02x%02x%02x packets=%lu quality=%u%% total=%lu other=%lu damaged=%lu sticks=%u,%u,%u,%u arm=%u %s%s\n",
            names[link.state], air.invert, link.uid[0], link.uid[1], link.uid[2], link.uid[3], good - last_good,
            link.state == ELRS_TRACK ? elrs_rc_quality(&sticks, count, silent) : 0, good, follow_other, follow_stray,
            sticks.channel[0], sticks.channel[1], sticks.channel[2], sticks.channel[3], sticks.channel[4],
-           sticks.live ? "live" : "failsafe");
+           sticks.live ? "live" : "failsafe",
+           link.state == ELRS_SEARCH || link.matched ? "" : " model-match-on");
     last_good = good;
 }
 
@@ -496,7 +497,7 @@ static void command(char *line) {
         for (int k = 0; k < 4; k++)
             uid[k] = id >> (24 - 8 * k);
         if (id)
-            air.invert = uid[3] & 1;
+            air.invert = !(uid[3] & 1);     /* see ELRS_INVERT in elrs_send.h */
         elrs_channel = ELRS_SYNC_CHANNEL;
         following = true;
     } else if (!strcmp(line, "/packets")) {

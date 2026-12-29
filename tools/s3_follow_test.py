@@ -20,5 +20,7 @@ print("following from %.1f s after the restart; %d of %.0f stick packets in %.1f
     live[0][0] / 1000, y[4] - x[4], want, span, 100 * (y[4] - x[4]) / want, min(r[3] for r in live[5:]), max(r[3] for r in live), y[5] - x[5]))
 print("dropped samples %d, receiver restarts %d, oscillator corrections %d; throttle %s, arm %s" % (*y[6:9], {r[11] for r in live}, {r[13] for r in live}))
 answers = [m[1].split() for m in re.finditer(r"ELRSREPLY ([-\d ]+)\r?\n", a.replace(b"\0", b"").decode(errors="replace"))]
-if answers: print("answers sent %s, confirmed by the Pico %s, not sent %s; least time to spare %d us" % (answers[-1][0], answers[-1][1], answers[-1][3], min(int(r[8]) for r in answers)))
+if answers: print("answers sent %s, not sent %s" % (answers[-1][0], answers[-1][1]))
+n = [int(k) for k in re.findall(rb"replies=(\d+) ", b)]
+if n: print("answers received by the Pico in that time: %d" % (n[-1] - n[0]))
 print("\n".join(b.decode(errors="replace").splitlines()[-2:]))

@@ -1,6 +1,8 @@
 # Test 9: the Pico 2 W sends as a hopping ExpressLRS transmitter, the ESP32-S3 follows
 
-**Status: pass.** 2026-12-29. Tests 6 and 7 with the roles swapped: this time the Pico 2 W hops as the transmitter and
+**Status: the Pico as a sender passes; the S3 as a receiver FAILED the owner's requirement**, which is to follow any
+transmitter by itself from power-up. In this test it had the Pico's made-up ID built in and ignored every other radio.
+The pass covers only our own two boards. 2026-12-29. Tests 6 and 7 with the roles swapped: this time the Pico 2 W hops as the transmitter and
 the S3 as the receiver. Both do it by themselves from power-up. No LoRa chip on either side.
 
 | Check | Result |

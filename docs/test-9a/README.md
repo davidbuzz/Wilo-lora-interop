@@ -1,6 +1,6 @@
 # Test 9a: full bi-directional LoRa + ELRS + hopping between Pico 2 W and ESP32-S3
 
-**Status: pass.** 2026-12-29. The Pico 2 W hops as the transmitter ([Test 9](../test-9/README.md)) and the
+**Status: pass between our own two boards; not yet compatible with real ExpressLRS equipment,** see [Differences](#differences-from-expresslrs). 2026-12-29. The Pico 2 W hops as the transmitter ([Test 9](../test-9/README.md)) and the
 ESP32-S3 now answers it, on the hopping channel, in the slot that ExpressLRS keeps empty for that (1 in 16). Both do it
 by themselves from power-up. No LoRa chip on either side. The LEDs on both boards were
 confirmed by the owner's eye.
@@ -38,6 +38,16 @@ As [Test 9](../test-9/README.md): the same two firmware files, which now contain
 - Pico: the Wi-Fi chip has one memory for the received samples and for the tones it sends. After listening, the tones are
   loaded again (0.56 ms), and it is ready to send 0.69 ms after the packet's end. Little is left of the 0.80 ms gap.
 
-**Limits.** Only the timing, hopping and packet format of the answer follow ExpressLRS. The meaning of its data bytes was not
-checked against a real radio, and signal strength is sent as 0. **Not tested:** a real ExpressLRS radio or receiver,
+## Differences from ExpressLRS
+
+Compared with the source of ExpressLRS 3.5.3 (`OTA.h`, `OTA.cpp`, `rx_main.cpp`, `tx_main.cpp`). The answer's layout, type,
+checksum and slot at 1:16 agree. These do not:
+
+- S3: the model-match bit is 0, which tells a radio "wrong model"; signal strength and SNR are always 0; the running
+  number is in a byte that ExpressLRS leaves free.
+- S3: the telemetry ratio is fixed at 1:16 instead of the one in the SYNC packet; no telemetry data, no confirmation of data from the radio.
+- S3: gives up 1 packet in 15 to answer. A real receiver does not.
+- Pico: channel 4 carries the number it got back, not a stick; the transmit power it reports is 0.
+
+**Not tested:** a real ExpressLRS radio or receiver,
 range, transmitted power and spectrum, long runs.

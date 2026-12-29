@@ -30,6 +30,9 @@ typedef struct {
     uint8_t uid[4];                    /* binding-ID bytes 2 to 5; the top bit of byte 2 has no effect */
     bool known;                        /* order[] is right for uid */
     bool bound;
+    bool matched;                      /* the last SYNC was not for another model number (Model Match) */
+    uint8_t mask;                      /* what Model Match changed in the last SYNC's ID: the inverse of the number, 6 bits */
+    uint8_t maybe[4];                  /* ID bytes 3 to 5 worked out from one SYNC, and 1 */
     bool wide;unsigned ratio;          /* from SYNC: switch mode, telemetry ratio */
     uint16_t seed;
     uint32_t count;                    /* packet counter at `end`; low byte is the ELRS nonce */
@@ -94,15 +97,32 @@ static bool elrs_learn_step(elrs_link_t *l){
     l->uid[0]=l->winner;elrs_order(l->uid,l->order);l->known=true;
     elrs_link_state(l,ELRS_TRACK);return true;
 }
+/* The last ID byte, or -1 if this SYNC packet is damaged or another radio's. With Model Match on, the radio sends
+ * its low 6 bits XORed with the model number (GenerateSyncPacketData in ExpressLRS's tx_main.cpp). The checksum
+ * still starts from the true byte, so it tells which of the 64 is right. A chance fit is likelier with so many,
+ * so two SYNC packets must agree. */
+ELRS_HOT static int elrs_sync_last(elrs_link_t *l,const uint8_t *p){
+#define ELRS_SYNC_FITS(last) elrs_checksum(p,l->bytes,(uint16_t)(p[5]<<8|(last))^ELRS_VERSION,0)
+    if(p[4]==l->uid[1] && p[5]==l->uid[2] && (p[6]^l->uid[3])<64 && ELRS_SYNC_FITS(l->uid[3]))return l->uid[3];
+    if(l->bound || l->state!=ELRS_SEARCH)return -1;
+    if(ELRS_SYNC_FITS(p[6]))return p[6];
+    for(unsigned x=1;x<64;x++)if(ELRS_SYNC_FITS(p[6]^x)){
+        const uint8_t found[4]={p[4],p[5],p[6]^x,1};
+        if(!memcmp(found,l->maybe,4))return found[2];
+        memcpy(l->maybe,found,4);break;
+    }
+    return -1;
+#undef ELRS_SYNC_FITS
+}
 /* A decoded packet that ended at `at`. True if its checksum and timing fit. */
 ELRS_HOT static bool elrs_link_packet(elrs_link_t *l,const uint8_t *p,int64_t at){
     bool sync=(p[0]&3u)==2u,seat=false;
     if(sync){
-        uint16_t seed=(uint16_t)(p[5]<<8|p[6])^ELRS_VERSION;
-        if(p[1]>=ELRS_PLACES || !elrs_checksum(p,l->bytes,seed,0))return false;
-        if((l->bound || l->state!=ELRS_SEARCH) && memcmp(p+4,l->uid+1,3))return false; /* another radio */
-        if(memcmp(p+4,l->uid+1,3))l->known=false;
-        memcpy(l->uid+1,p+4,3);l->seed=seed;l->wide=!(p[3]&1u);l->ratio=p[3]>>1&7u;
+        const int last=p[1]<ELRS_PLACES?elrs_sync_last(l,p):-1;
+        if(last<0)return false;
+        const uint8_t id[3]={p[4],p[5],(uint8_t)last};
+        if(memcmp(id,l->uid+1,3))l->known=false;
+        memcpy(l->uid+1,id,3);l->seed=(uint16_t)(id[1]<<8|id[2])^ELRS_VERSION;l->matched=p[6]==id[2];l->mask=p[6]^id[2];l->wide=!(p[3]&1u);l->ratio=p[3]>>1&7u;
         seat=l->state==ELRS_SEARCH;
     }else if(l->state==ELRS_SEARCH)return false;
     if(!seat){
