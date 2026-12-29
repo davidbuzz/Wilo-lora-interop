@@ -104,11 +104,13 @@ static uint32_t in_us;          /* time of the block in work, 1 MS/s, from its n
 enum { GUARD_US = 100 };        /* retune this long after the end of a packet */
 #ifdef LORA_HOP
 static bool following = true, packets;
-static uint8_t uid[4] = {0x39, 0x85, 0x57, 0x9d};       /* phrase "buzz-bench-test-6" */
+/* The S3's test sender, phrase "buzz-bench-test-6": known, so it needs no learning. Any other is learned */
+static uint8_t hint[4] = {0x39, 0x85, 0x57, 0x9d};
 #else
 static bool following, packets = true;
-static uint8_t uid[4];
+static uint8_t hint[4];
 #endif
+static uint8_t uid[4];
                                 /* binding-ID bytes 2 to 5; all 0 = learn them from the air */
 static elrs_link_t link;
 static elrs_rc_t sticks;
@@ -116,13 +118,24 @@ static int64_t now_us;          /* in_us without the wrap */
 static int tuned = -1, armed = -1;
 static int64_t armed_at;
 static volatile uint32_t wish_number, wish_at, wish_channel;
-static volatile bool follow_green;     /* the S3's LED is green now, see etx_colour() in elrs_tx.h */
+static volatile bool follow_lit;       /* following: while the S3's LED is green, see etx_colour() in elrs_tx.h.
+                                        * Learning: flickers */
+enum { IQ_US = 5000000 };       /* a SYNC packet comes every 2.1 s, if the IQ is set right */
+static int64_t iq_at;
 static volatile uint32_t follow_good, follow_other, follow_stray;
+
+static void on_packet(const uint8_t *, const lora7_header_t *, const in_info_t *);
 
 static void follow_start(void) {
     elrs_link_start(&link, 8);
     if (uid[0] | uid[1] | uid[2] | uid[3])
         elrs_link_bind(&link, uid);
+    else if (hint[0] | hint[1] | hint[2] | hint[3]) {
+        memcpy(link.uid, hint, 4);
+        elrs_order(link.uid, link.order);
+        link.known = true;              /* a SYNC packet from another radio undoes it */
+    }
+    iq_at = now_us + IQ_US;
     elrs_rc_start(&sticks);
     tuned = armed = -1;
     follow_good = follow_other = follow_stray = 0;
@@ -144,7 +157,17 @@ static void follow_block(void) {        /* once per block of 256 us */
         tuned = armed, armed = -1;
     int64_t since = now_us - link.end;
     uint32_t slot = link.count + (uint32_t)(since > 0 ? (since + (int)link.period - 1) / (int)link.period : 0);
-    follow_green = link.state == ELRS_TRACK && now_us - link.good < 300000 && elrs_place(&link, slot) / 16 % 3 == 1;
+    follow_lit = link.state == ELRS_TRACK  ? now_us - link.good < 300000 && elrs_place(&link, slot) / 16 % 3 == 1
+                 : link.state == ELRS_LEARN ? now_us - link.good < 1000000 && (now_us >> 16 & 1)
+                                            : false;
+    if (link.state != ELRS_SEARCH)
+        iq_at = now_us + IQ_US;
+    else if (!link.bound && now_us >= iq_at) {  /* nobody: the ID decides on the IQ, so try the other */
+        iq_at = now_us + IQ_US;
+        air.invert = !air.invert;
+        in_start(on_packet, air.sync, air.invert);
+        in_fixed(elrs_symbols(8), -100000);
+    }
     int here = elrs_link_channel(&link, now_us, GUARD_US, &change);
     if (here != tuned) {
         /* a packet's small correction of the clock, just after the retune, must not take us back */
@@ -260,7 +283,7 @@ static void take_blocks(void) {
 static void follow_poll(void) { /* core 0 */
     static uint32_t passed, report_at, last_good;
     static bool lit;
-    if (lit != (following && follow_green))
+    if (lit != (following && follow_lit))
         radio_led(lit = !lit);
     if (!following)
         return;
@@ -279,8 +302,8 @@ static void follow_poll(void) { /* core 0 */
     uint32_t good = follow_good;
     unsigned silent = elrs_silent(link.ratio), count = link.count + (uint32_t)((now_us - link.end) / link.period);
     static const char *const names[] = {"search", "learn", "follow"};
-    printf("HOP %s uid=%02x%02x%02x%02x packets=%lu quality=%u%% total=%lu other=%lu damaged=%lu sticks=%u,%u,%u,%u arm=%u %s\n",
-           names[link.state], link.uid[0], link.uid[1], link.uid[2], link.uid[3], good - last_good,
+    printf("HOP %s iq=%d uid=%02x%02x%02x%02x packets=%lu quality=%u%% total=%lu other=%lu damaged=%lu sticks=%u,%u,%u,%u arm=%u %s\n",
+           names[link.state], air.invert, link.uid[0], link.uid[1], link.uid[2], link.uid[3], good - last_good,
            link.state == ELRS_TRACK ? elrs_rc_quality(&sticks, count, silent) : 0, good, follow_other, follow_stray,
            sticks.channel[0], sticks.channel[1], sticks.channel[2], sticks.channel[3], sticks.channel[4],
            sticks.live ? "live" : "failsafe");
@@ -465,7 +488,7 @@ static void command(char *line) {
         char *end;
         unsigned long id = strtoul(arg, &end, 16);
         if (!strcmp(arg, "learn"))
-            id = 0;
+            id = 0, memset(hint, 0, sizeof hint);
         else if (end - arg != 8 || *end) {
             printf("ERROR /hop learn, or /hop and binding-ID bytes 2 to 5 as 8 hex digits\n");
             return;

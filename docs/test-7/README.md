@@ -1,6 +1,6 @@
 # Test 7: the Pico 2 W follows a hopping ExpressLRS signal
 
-**Status: pass against the ESP32-S3 as transmitter. Not yet tried with a real ExpressLRS radio.** 2026-12-29.
+**Status: pass against the ESP32-S3 as transmitter. With a real radio: [Test 8](../test-8/README.md).** 2026-12-29.
 
 The Pico 2 W hops over all 80 channels in step with a 150 Hz ExpressLRS transmitter and decodes its sticks, using only
 its own Wi-Fi chip. The transmitter was the S3 of [Test 6](../test-6/README.md), at its lowest power, distance not
@@ -37,7 +37,7 @@ stops when the S3 is powered off.
 | Command | Does |
 |---|---|
 | `/hop 3985579d` | Follows the transmitter with these binding-ID bytes 2 to 5 |
-| `/hop learn` | Finds out ID and hop order from the air, if IQ is set right: `/iq 1` for an odd last ID byte, `/iq 0` for an even one |
+| `/hop learn` | Finds out ID, IQ and hop order from the air |
 | `/packets 0` | Prints no single packets, only the summary each second |
 | `/elrs 41` | Stays on one channel |
 | `/elrs -1` | Back to ordinary LoRa |
@@ -60,4 +60,4 @@ With the two firmwares above. The script takes over until the next power cycle.
 python3 tools/pico_hop_test.py 20                # or: 40 learn
 ```
 
-**Not tested:** a real radio, range, weak signals, a transmitter that disappears and returns, 100 Hz Full mode.
+**Not tested:** range, weak signals, 100 Hz Full mode.

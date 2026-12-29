@@ -25,7 +25,7 @@ while time.time() - t0 < seconds:
     for l in lines[seen:]:
         if l.endswith("\n"):
             seen += 1; print("%6.2f %s" % (time.time() - t0, l.strip()))
-            m = re.match(r"HOP (\w+) uid=(\w+) packets=(\d+) .*total=(\d+)", l)
+            m = re.match(r"HOP (\w+) iq=\d uid=(\w+) packets=(\d+) .*total=(\d+)", l)
             if m: rows.append((time.time() - t0, m[1], m[2], int(m[4])))
 print(ask(pico, "/status")[-400:]); ask(pico, "/elrs -1")
 time.sleep(3.5); print(s3.read(s3.in_waiting).replace(b"\0", b"").decode(errors="replace").strip()[-330:])
