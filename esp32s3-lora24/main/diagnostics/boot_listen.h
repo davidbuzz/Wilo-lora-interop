@@ -22,17 +22,19 @@ static void boot_listen_start(void){
 static void boot_listen_heard(void){}
 static void boot_listen_poll(void){}
 #if CONFIG_ESP_SDR_BOOT_HOP
-/* CONFIG_ESP_SDR_BOOT_HOP: from power-on the board is test 6's hopping ExpressLRS sender, at the
- * lowest power, throttle down, disarmed. Made-up binding phrase "buzz-bench-test-6". The Pico 2 W
+/* CONFIG_ESP_SDR_BOOT_HOP: from power-on the board is the hopping ExpressLRS sender of tests 6 and 11, at 250, 500 and
+ * 150 Hz in turn, a minute each, at the lowest power, throttle down, disarmed. Made-up binding phrase "buzz-bench-test-6". The Pico 2 W
  * firmware lora_hop follows it. */
-static void elrs_transmit(unsigned seconds,uint32_t id,unsigned channel);
+static bool elrs_transmit(unsigned seconds,uint32_t id,unsigned channel,const elrs_rate_t *rate);
 static void boot_listen_start(void){
     const unsigned backoff=tx_backoff;
     burst_serial_use(BURST_SERIAL_UART);
-    tx_backoff=80;elrs_transmit(0,0x3985579du,80);tx_backoff=backoff;
+    tx_backoff=80;
+    for(unsigned k=1;elrs_transmit(60,0x3985579du,80,&elrs_rates[k%ELRS_RATES]);k++){}
+    tx_backoff=backoff;
 }
 #elif CONFIG_ESP_SDR_BOOT_FOLLOW
-/* CONFIG_ESP_SDR_BOOT_FOLLOW: from power-on the board finds any 150 Hz ExpressLRS transmitter, learns its hop
+/* CONFIG_ESP_SDR_BOOT_FOLLOW: from power-on the board finds any 150, 250 or 500 Hz ExpressLRS transmitter, learns its hop
  * order, follows it and reports on the UART bridge. It remembers the last one in RAM only: the saved binding
  * stays, and is not used. It answers only the Pico 2 W's test sender and the radio of the saved binding, see elrs_reply.h. */
 static void boot_listen_start(void){

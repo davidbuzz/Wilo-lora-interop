@@ -9,7 +9,7 @@ Test results: [docs/test-5](../docs/test-5/README.md).
 | `firmware/lora_tx.uf2` | Sends only. **Sends a numbered text every second from power-up**; `/beacon 0` stops it |
 | `firmware/lora_trx.uf2` | Receives all the time, and sends when told to. While it sends it cannot hear |
 | `firmware/lora_hop.uf2` | **Finds and follows a 150, 250 or 500 Hz ExpressLRS transmitter from power-up**, and answers it once bound with `/bind`: a real radio, or the S3 of Test 6. Its LED flickers while learning and pulses while following |
-| `firmware/lora_hop_tx.uf2` | **Sends as a hopping 150 Hz ExpressLRS transmitter from power-up**, for bench use; and receives the answers; see [Test 9](../docs/test-9/README.md) and [9a](../docs/test-9a/README.md) |
+| `firmware/lora_hop_tx.uf2` | **Sends as a hopping ExpressLRS transmitter from power-up**, at 250, 500 and 150 Hz in turn, a minute each, for bench use; and receives the answers; see [Test 9](../docs/test-9/README.md) [9a](../docs/test-9a/README.md) and [11](../docs/test-11/README.md) |
 
 The first four are built from the same source; `src/main.c` is compiled with `LORA_RX`, `LORA_TX` or both; `lora_hop` is `lora_rx` that starts with `/hop`. `lora_hop_tx` is `src/hop_send.c`.
 

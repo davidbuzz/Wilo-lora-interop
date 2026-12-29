@@ -30,7 +30,7 @@ void tones_make(uint32_t *words, int offset, int amplitude);
 void tones_spread(unsigned sf, unsigned preamble, unsigned extra, unsigned value);
 /* Writes the first word of each piece; returns their number, 0 if it is too much. */
 unsigned tones_pieces(uint16_t *to, unsigned most, const frame_t *frame, int offset);
-/* The same for the settings at the start, but leaves out the first TONES_HEAD: preamble and sync word, 16.25 symbols or 2560 us exactly.
- * They are the same for every frame with this sync word, IQ and offset. */
-enum { TONES_HEAD = 2560 };
+/* The first tones_head() pieces, up to the payload, are the same for every frame with this spread, sync word, IQ and
+ * offset. tones_pieces_after() leaves them as they are and writes the rest. */
+unsigned tones_head(void);
 unsigned tones_pieces_after(uint16_t *to, unsigned most, const frame_t *frame, int offset);

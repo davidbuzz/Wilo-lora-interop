@@ -6,6 +6,7 @@
 #ifndef ELRS_HOT /* IRAM_ATTR where this has to be quick */
 #define ELRS_HOT
 #endif
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #define ELRS_SYMBOLS_MAX 32u
@@ -22,7 +23,7 @@ static const elrs_rate_t elrs_rates[]={{150,6666,5868,7,7,21,0,12},{250,4000,332
 ELRS_HOT static inline unsigned elrs_code_bits(unsigned sf){return sf==5?6u:8u;}
 /* Returns how many wrong bits were put right. Real packets have few; noise has
  * about 2 for each of the 2*bytes codewords. */
-ELRS_HOT static unsigned elrs_decode_sf(unsigned sf,unsigned count,const uint8_t *symbols,unsigned bytes,uint8_t *out){
+ELRS_HOT static unsigned elrs_decode_how(unsigned sf,unsigned count,const uint8_t *symbols,unsigned bytes,uint8_t *out,bool plain){
     /* For each received codeword, the nearest of the 16 real ones: wrong bits << 4 | nibble.
      * The real ones are 00 8b 4e c5 2d a6 63 e8 17 9c 59 d2 3a b1 74 ff. */
     static const uint8_t nearest[256]={
@@ -53,10 +54,15 @@ ELRS_HOT static unsigned elrs_decode_sf(unsigned sf,unsigned count,const uint8_t
     memset(out,0,bytes);
     for(unsigned c=0;c<2*bytes;c++){
         unsigned found=nearest[word[c]];
-        if(bits==6)for(unsigned k=1;k<4;k++){const unsigned other=nearest[word[c]|k];if(other>>4<found>>4)found=other;} /* any last two */
+        if(plain){const unsigned w=word[c];found=(w>>7&1u)|(w>>5&2u)|(w>>3&4u)|(w>>1&8u);}
+        else if(bits==6)for(unsigned k=1;k<4;k++){const unsigned other=nearest[word[c]|k];if(other>>4<found>>4)found=other;} /* any last two */
         wrong+=found>>4;out[c/2]|=(found&15u)<<(c&1u?4:0);
     }
     for(unsigned j=0;j<bytes;j++)out[j]^=white[j];
     return wrong;
 }
+ELRS_HOT static inline unsigned elrs_decode_sf(unsigned sf,unsigned count,const uint8_t *symbols,unsigned bytes,uint8_t *out){return elrs_decode_how(sf,count,symbols,bytes,out,false);}
+/* The data as received, without its check bits: these come last, so it still works if the end of a packet is damaged. Then
+ * only the packet's own checksum tells whether it is right. */
+ELRS_HOT static inline void elrs_decode_plain(unsigned sf,unsigned count,const uint8_t *symbols,unsigned bytes,uint8_t *out){(void)elrs_decode_how(sf,count,symbols,bytes,out,true);}
 ELRS_HOT static inline unsigned elrs_decode(const uint8_t *symbols,unsigned bytes,uint8_t *out){return elrs_decode_sf(7,elrs_symbols(bytes),symbols,bytes,out);}

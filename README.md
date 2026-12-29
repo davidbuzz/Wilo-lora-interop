@@ -6,12 +6,14 @@ An ESP32-S3 and a Raspberry Pi Pico 2 W send and receive 2.4 GHz LoRa with nothi
 Neither has a LoRa chip: the LoRa signal is made and decoded in software. The TX16S runs its normal, unmodified
 ExpressLRS firmware and treats either board as a connected receiver.
 
+**Either board can be the ExpressLRS receiver, and either board can be the ExpressLRS transmitter**, at 150, 250 and 500 Hz.
+
 | ESP32-S3-DevKitM-1 | Raspberry Pi Pico 2 W (RP2350) | RadioMaster TX16S MK3 |
 |:---:|:---:|:---:|
 | <img src="docs/images/esp32-s3-devkitm-1.png" alt="ESP32-S3-DevKitM-1 development board" height="240"> | <img src="docs/images/pico-2-w.png" alt="Raspberry Pi Pico 2 W board" height="240"> | <img src="docs/images/tx16s-mk3.jpg" alt="RadioMaster TX16S MK3 radio transmitter" height="240"> |
 | Our firmware, **no LoRa chip** | Our firmware, **no LoRa chip** | Stock ExpressLRS 3.6.3, real LoRa chip |
 
-## With the TX16S
+## As a receiver, with the TX16S
 
 Two-way: the board follows the radio's hops and reads its sticks, and the radio accepts the board's telemetry and shows it
 as connected.
@@ -30,14 +32,43 @@ as connected.
 - **Model Match:** both boards follow the radio with it on or off. They take their model number from the radio and
   remember it.
 
-## Between the two boards
+## As a transmitter, and between the two boards
+
+Both boards are ExpressLRS transmitters in their own right: from power-up they send stick packets and SYNC packets and hop over all
+80 channels, and the other board finds and follows them as it does the TX16S.
 
 | | ESP32-S3 to Pico 2 W | Pico 2 W to ESP32-S3 |
 |---|:---:|:---:|
 | **LoRa messages** (SF7, 812.5 kHz) | ✅ | ✅ |
-| **ExpressLRS at 150 Hz**, hopping over 80 channels | ✅ | ✅ |
+| **ExpressLRS at 150, 250 and 500 Hz**, hopping over 80 channels | ✅ | ✅ |
 
-Either board can also be the transmitter, with the other one as its receiver.
+| As the transmitter | Pico 2 W | ESP32-S3 |
+|---|:---:|:---:|
+| Sends sticks and SYNC at **150, 250 and 500 Hz** | ✅ | ✅ |
+| Followed by the other board, from power-up | ✅ | ✅ |
+| Receives the other board's telemetry | ✅ | not yet |
+
+The stick positions they send are a test pattern, as no sticks are connected, with the throttle down and disarmed. A ready-made
+ExpressLRS receiver has not been tried with either of them yet.
+
+## The Wi-Fi chips, and prior art
+
+| Board | Chip whose radio we use |
+|---|---|
+| ESP32-S3-DevKitM-1 | Espressif **ESP32-S3FN8**, with the Wi-Fi radio built in |
+| Raspberry Pi Pico 2 W | Infineon **CYW43439KUBG**, the Wi-Fi chip next to the RP2350 |
+
+Reaching the raw radio signal of these chips is the work of others, and this project builds on it:
+
+- **ESP32-S3: [esp-sdr](https://github.com/ESPARGOS/esp-sdr)** by ESPARGOS uses the chip as a software radio, and
+  **[LORA32](https://github.com/lozaning/LORA32)** by lozaning built two-way LoRa-style messages on it. Our S3 firmware began as LORA32.
+- **Pico 2 W: [cyw43-fun](https://github.com/MakerClassCZ/cyw43-fun)** by MakerClassCZ runs custom programs on the Wi-Fi chip and
+  receives and sends raw radio samples. Our Pico firmware is built on it.
+- **ExpressLRS on Wi-Fi chips: [waybeam-sdr](https://github.com/snokvist/waybeam-sdr)** by snokvist. The ExpressLRS bit layout at
+  150 and 250 Hz, and the Pico's way of building LoRa from short stored tones, come from there; none of its code is in our firmware.
+- **LoRa coding: [gr-lora_sdr](https://github.com/tapparelj/gr-lora_sdr)** by tapparelj, which our LoRa message coding follows.
+
+Versions and licences: [ESP32-S3](esp32s3-lora24/THIRD_PARTY_NOTICES.md), [Pico 2 W](pico2w-lora24/README.md).
 
 ## Good to know
 

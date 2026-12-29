@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * ExpressLRS 3.x packets at 150 Hz, the sender's side of elrs_codec.h and elrs_link.h.
+ * ExpressLRS 3.x packets, the sender's side of elrs_codec.h and elrs_link.h.
  * No hardware access. Include those two first. */
 #pragma once
 #define ELRS_SEND_PERIOD_US 6666u
@@ -7,7 +7,6 @@
  * project calls inverted is the LR1121's standard: a TX16S MK3 with an even ID is received only as "inverted",
  * by the S3 (test 2) and by the Pico 2 W (test 8). So the setting for our radios is the opposite. */
 #define ELRS_INVERT(uid) (!((uid)[3]&1u))
-#define ELRS_SEND_RATE 7u              /* number of 150 Hz in the SYNC packet */
 /* The reverse of elrs_decode_sf(). At SF6 and SF5 four bits are left over in the last symbol. A real radio (LR1121)
  * puts bits 1 to 4 of the packet there: read from raw recordings at 250 and 500 Hz. */
 static void elrs_encode_sf(unsigned sf,unsigned count,const uint8_t *in,unsigned bytes,uint8_t *symbols){
@@ -31,10 +30,11 @@ typedef struct {
     unsigned ratio;                    /* telemetry, 0 none, 4 = 1:16 as in SYNC. Those slots stay empty */
     uint16_t stick[4];                 /* 0..1023 */
     bool armed;
+    uint8_t rate;                      /* the packet rate's number in SYNC; 7, 150 Hz, at first */
     uint8_t order[ELRS_PLACES];
 } elrs_send_t;
 static void elrs_send_start(elrs_send_t *s,const uint8_t uid[4],unsigned ratio){
-    memset(s,0,sizeof(*s));memcpy(s->uid,uid,4);s->ratio=ratio;elrs_order(uid,s->order);
+    memset(s,0,sizeof(*s));memcpy(s->uid,uid,4);s->ratio=ratio;s->rate=elrs_rates[0].index;elrs_order(uid,s->order);
     s->stick[0]=s->stick[1]=s->stick[3]=512; /* throttle, the third, is down */
 }
 static inline unsigned elrs_send_place(uint32_t count){return count/ELRS_PER_HOP%ELRS_PLACES;}
@@ -48,7 +48,7 @@ static bool elrs_send_packet(const elrs_send_t *s,uint32_t count,uint8_t p[8]){
     const uint16_t seed=((uint16_t)(s->uid[2]<<8|s->uid[3])^ELRS_VERSION)&0x3fffu;
     unsigned head;
     if(place%ELRS_CHANNELS==0 && count%ELRS_PER_HOP==1){
-        p[0]=head=2;p[1]=place;p[2]=nonce;p[3]=s->ratio<<1|ELRS_SEND_RATE<<4;memcpy(p+4,s->uid+1,3); /* "Wide" switches */
+        p[0]=head=2;p[1]=place;p[2]=nonce;p[3]=s->ratio<<1|s->rate<<4;memcpy(p+4,s->uid+1,3); /* "Wide" switches */
     }else{
         uint64_t sticks=0;for(unsigned k=0;k<4;k++)sticks|=(uint64_t)(s->stick[k]&1023u)<<10*k;
         for(unsigned k=0;k<5;k++)p[1+k]=sticks>>8*k;

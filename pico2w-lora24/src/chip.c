@@ -268,11 +268,12 @@ CYW_CALL(int, send, const frame_t *f) {
 CYW_SHARED(uint16_t, pieces[PLAN_SLOTS * PLAN_PIECES]);
 CYW_SHARED(plan_t, plan[PLAN_SLOTS]);
 CYW_SHARED(uint32_t, playing) = ~0u;    /* the slot in work */
-static uint32_t slot_start, planned_mhz;
+static uint32_t slot_start, planned_mhz, slot_us, slot_pieces;
 static int planned_dbm, planned_gain;
 
-CYW_CALL(int, plan_start, int dbm, uint32_t gain) {
-    on = false;
+CYW_CALL(int, plan_start, int dbm, uint32_t gain, uint32_t period, uint32_t count) {
+    on = planned = false;
+    slot_us = period, slot_pieces = count;
     if (cyw_radio_tune(2441) < 0)
         return CYW_E_TUNE;
     cyw_radio_gain_narrow(planned_gain = gain);
@@ -326,7 +327,7 @@ static void plan_receive(uint32_t mhz, uint32_t start) {
     at = (cyw_radio_newest() - 20) % RING;
     number += 1000;             /* so the Pico sees the gap */
     part = 0;
-    while ((int32_t)(cyw_cycles() - (start + (PLAN_COUNT + 10) * US)) < 0) {
+    while ((int32_t)(cyw_cycles() - (start + (slot_pieces + 10) * US)) < 0) {
         while ((cyw_radio_newest() - (at + LONG) - 4) % RING >= RING - LONG - 8) {
         }
         down_half(at, b.iq + 2 * PART * part);
@@ -351,7 +352,7 @@ static void plan_slot(void) {
         good = p.slot == s && p.check == plan_check(&p);
     } while (!good && (int32_t)(cyw_cycles() - (start - 250 * US)) < 0);
     playing = s;
-    slot_start = start + PLAN_US * US;
+    slot_start = start + slot_us * US;
     if (!good) {
         health.missed++;
         return;
@@ -370,7 +371,7 @@ static void plan_slot(void) {
         while ((int32_t)(cyw_cycles() - (start - 45 * US)) < 0) {
         }
         uint16_t *q = pieces + s % PLAN_SLOTS * PLAN_PIECES;
-        if (play(q, PLAN_COUNT, &start) != CYW_OK)
+        if (play(q, slot_pieces, &start) != CYW_OK)
             health.missed++;
     }
     cyw_pin_out(CYW_LED, p.led);

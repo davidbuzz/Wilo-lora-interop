@@ -34,8 +34,8 @@ static inline uint32_t answer_check(const answer_t *a) {
     return a->from ^ a->at << 1 ^ a->count << 16 ^ a->mhz ^ 0x71c3a95e;
 }
 
-/* Sending by a plan, in slots of 6666 us (test 9). The Pico writes the pieces of a slot, then its plan. */
-enum { PLAN_SLOTS = 4, PLAN_US = 6666, PLAN_PIECES = 5872, PLAN_COUNT = 5869, PLAN_CHECK = 0x3c965a17 };
+/* Sending by a plan, in slots (tests 9 and 11); plan_start() sets their length and the pieces in a packet. The Pico writes the pieces of a slot, then its plan. */
+enum { PLAN_SLOTS = 4, PLAN_PIECES = 5872, PLAN_CHECK = 0x3c965a17 };
 enum { PLAN_NOTHING, PLAN_SEND, PLAN_RECEIVE };
 typedef struct {
     uint32_t slot;

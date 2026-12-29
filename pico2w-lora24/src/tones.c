@@ -46,17 +46,23 @@ static uint32_t chirp(uint32_t x) {
     return ((x * x) << (23 - spread)) - (x << 27);
 }
 
-_Static_assert(TONES_HEAD * AIR_US == (AIR_PREAMBLE + 4) * AIR_SYMBOL + AIR_SYMBOL / 4, "the head ends with a piece");
+unsigned tones_head(void) {
+    return ((4 * (preamble + 2 + extra_symbols) + 9) * (AIR_CHIP << spread) / 4) / AIR_US;
+}
 
+/* n: the first piece to write. The one before is worked out too, for the phase at its end, and put back. */
 static unsigned make(uint16_t *to, unsigned most, const frame_t *f, int offset, unsigned n) {
     const int64_t edge = 1744830464; /* 0.40625 turns in a microsecond: the edge of the channel */
     const uint32_t symbol = AIR_CHIP << spread, head = preamble + 2, body = head + 3 + extra_symbols;
     const uint32_t end = (head + extra_symbols + f->count) * symbol + 9 * symbol / 4;
-    uint32_t before = 0;        /* also after the head: every symbol ends at phase 0 */
+    uint32_t before = 0;
+    const uint16_t kept = n ? to[n - 1] : 0;
+    const unsigned first = n;
+    n -= n > 0;
     /* turns of the offset in half a microsecond, and in a whole one; 2^32 = a turn */
     const uint32_t step = (uint32_t)((int64_t)offset * (1ll << 32) / 10);
     uint32_t shift = (uint32_t)((int64_t)offset * (1ll << 32) / 20) + n * step;
-    for (uint32_t t = n * AIR_US, k = n ? head + 3 : 0, from = t; t < end; n++) {
+    for (uint32_t t = n * AIR_US, k = 0, from = 0; t < end; n++) {
         if (n >= most)
             return 0;
         t += AIR_US;
@@ -86,6 +92,8 @@ static unsigned make(uint16_t *to, unsigned most, const frame_t *f, int offset, 
         to[n] = (tone * 2 + (n & 1)) * tone_words + start_of[tone][p];
         before = phase;
     }
+    if (first)
+        to[first - 1] = kept;
     return n;
 }
 
@@ -94,5 +102,5 @@ unsigned tones_pieces(uint16_t *to, unsigned most, const frame_t *f, int offset)
 }
 
 unsigned tones_pieces_after(uint16_t *to, unsigned most, const frame_t *f, int offset) {
-    return make(to, most, f, offset, TONES_HEAD);
+    return make(to, most, f, offset, tones_head());
 }

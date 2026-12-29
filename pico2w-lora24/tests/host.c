@@ -20,6 +20,16 @@ static unsigned play(unsigned count, int16_t *iq) {
     }
     return count;
 }
+/* hop_send.c makes only what follows the head: it must be the same as all at once */
+static int same_after(const frame_t *f, unsigned count) {
+    static uint16_t after[MAX_PIECES];
+    static frame_t other;
+    other = *f;
+    for (unsigned k = 0; k < f->count; k++)
+        other.symbols[k] ^= 21;
+    tones_pieces(after, MAX_PIECES, &other, TONES_ELRS);
+    return tones_pieces_after(after, MAX_PIECES, f, TONES_ELRS) == count && !memcmp(after, pieces, 2 * count);
+}
 /* An ExpressLRS packet, carrier 2.6 MHz above the channel. head: the pieces that must not depend on p */
 unsigned host_elrs_tx(const uint8_t *p, unsigned invert, int16_t *iq, uint16_t *head) {
     static frame_t f;
@@ -28,12 +38,8 @@ unsigned host_elrs_tx(const uint8_t *p, unsigned invert, int16_t *iq, uint16_t *
     elrs_encode(p, 8, f.symbols);
     tones_make(words, TONES_ELRS, 950);
     unsigned count = tones_pieces(pieces, MAX_PIECES, &f, TONES_ELRS);
-    memcpy(head, pieces, 2 * TONES_HEAD);
-    static uint16_t after[MAX_PIECES];
-    memcpy(after, pieces, 2 * TONES_HEAD);
-    if (tones_pieces_after(after, MAX_PIECES, &f, TONES_ELRS) != count || memcmp(after, pieces, 2 * count))
-        return 0;
-    return play(count, iq);
+    memcpy(head, pieces, 2 * tones_head());
+    return same_after(&f, count) ? play(count, iq) : 0;
 }
 unsigned host_tx(const uint8_t *data, unsigned n, unsigned cr, unsigned half_mhz, unsigned sync, unsigned invert, int16_t *iq) {
     static frame_t f;
@@ -77,6 +83,8 @@ unsigned host_elrs_answer(const uint8_t *p, unsigned invert, int16_t *iq, unsign
     tones_make(words, TONES_ELRS, 950);
     tones_spread(r->sf, r->preamble, r->extra, ELRS_EXTRA);
     unsigned count = tones_pieces(pieces, MAX_PIECES, &f, TONES_ELRS);
+    if (!same_after(&f, count))
+        count = 0;
     tones_spread(7, AIR_PREAMBLE, 0, 0);
     tone_words = TONE_WORDS;
     return play(count, iq);
