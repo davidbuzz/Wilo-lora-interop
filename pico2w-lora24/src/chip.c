@@ -35,6 +35,7 @@ CYW_QUEUE(block_t, blocks, 48);
 CYW_SHARED(hop_t, hop);
 static uint32_t at, number, part, hopped;
 static bool on, going, half, planned;
+static uint32_t gain_now, here;         /* the last settings of the receiver; here: half MHz */
 
 #define NEXT()                                                                                     \
     do {                                                                                           \
@@ -97,13 +98,16 @@ __attribute__((noinline)) static void down_half(uint32_t from, uint8_t *to) {
     }
 }
 
+static void answer_ready(void);
+
 CYW_CALL(int, listen, uint32_t half_mhz, uint32_t gain) {
     on = going = planned = false;
-    half = half_mhz & 1;
+    here = half_mhz, half = half_mhz & 1;
     int e = cyw_radio_tune(half ? half_mhz / 2 : half_mhz / 2 - 1);
     if (e < 0)
         return e;
-    cyw_radio_gain_narrow(gain);
+    cyw_radio_gain_narrow(gain_now = gain);
+    answer_ready();
     cyw_radio_listen();
     cyw_radio_zero();
     cyw_wait_us(250);           /* the ring is full */
@@ -137,7 +141,7 @@ static void hop_check(void) {
     if (h.check != (h.at ^ h.half_mhz ^ HOP_CHECK) || h.at == hopped ||
         (int32_t)(number * SAMPLES + part * PART - h.at) < 0)
         return;
-    hopped = h.at;
+    hopped = h.at, here = h.half_mhz;
     uint32_t t = cyw_cycles(), from = cyw_radio_newest();
     half = h.half_mhz & 1;
     if (cyw_radio_tune(half ? h.half_mhz / 2 : h.half_mhz / 2 - 1) < 0)
@@ -157,6 +161,7 @@ static void hop_check(void) {
 }
 
 static void plan_slot(void);
+static void answer_now(void);
 
 void cyw_loop(void) {
     if (planned)
@@ -183,6 +188,7 @@ void cyw_loop(void) {
         }
         (half ? down_half : down_whole)(at, b.iq + 2 * PART * part);
         part_done();
+        answer_now();
         hop_check();
     }
 }
@@ -298,6 +304,21 @@ static void plan_tune(uint32_t mhz) {
         health.hop_worst = t;
 }
 
+/* The tones into the sample memory again, after listening */
+static void tones_back(void) {
+    uint32_t t = cyw_cycles();
+    REG32(MAC_SAMPLE_ADDR) = 0;
+    for (const uint32_t *w = words; w < words + 8192; w += 8) {
+        uint32_t c = w[0], d = w[1], e = w[2], f = w[3];
+        REG32(MAC_SAMPLE_DATA) = c, REG32(MAC_SAMPLE_DATA) = d, REG32(MAC_SAMPLE_DATA) = e, REG32(MAC_SAMPLE_DATA) = f;
+        c = w[4], d = w[5], e = w[6], f = w[7];
+        REG32(MAC_SAMPLE_DATA) = c, REG32(MAC_SAMPLE_DATA) = d, REG32(MAC_SAMPLE_DATA) = e, REG32(MAC_SAMPLE_DATA) = f;
+    }
+    t = (cyw_cycles() - t) / US;
+    if (t > health.load)
+        health.load = t;
+}
+
 /* Listens from now to the end of the slot's packet, then puts the tones back */
 static void plan_receive(uint32_t mhz, uint32_t start) {
     plan_tune(mhz);
@@ -320,17 +341,7 @@ static void plan_receive(uint32_t mhz, uint32_t start) {
         memset(b.iq + 2 * PART * part, 0x80, 2 * PART);
         part_done();
     }
-    uint32_t t = cyw_cycles();
-    REG32(MAC_SAMPLE_ADDR) = 0;
-    for (const uint32_t *w = words; w < words + 8192; w += 8) {
-        uint32_t c = w[0], d = w[1], e = w[2], f = w[3];
-        REG32(MAC_SAMPLE_DATA) = c, REG32(MAC_SAMPLE_DATA) = d, REG32(MAC_SAMPLE_DATA) = e, REG32(MAC_SAMPLE_DATA) = f;
-        c = w[4], d = w[5], e = w[6], f = w[7];
-        REG32(MAC_SAMPLE_DATA) = c, REG32(MAC_SAMPLE_DATA) = d, REG32(MAC_SAMPLE_DATA) = e, REG32(MAC_SAMPLE_DATA) = f;
-    }
-    t = (cyw_cycles() - t) / US;
-    if (t > health.load)
-        health.load = t;
+    tones_back();
     health.received++;
 }
 
@@ -366,4 +377,60 @@ static void plan_slot(void) {
             health.missed++;
     }
     cyw_pin_out(CYW_LED, p.led);
+}
+
+/* ---- answering while following ---------------------------------------------------------------- */
+CYW_SHARED(answer_t, answer);
+static uint32_t answered;
+
+static void answer_ready(void) {        /* making the tones takes too long later */
+    if (made != TONES_ELRS)
+        tones_make(words, TONES_ELRS, CYW_RADIO_FULL), made = TONES_ELRS;
+}
+
+/* Stops listening when the time in `answer` has come, sends, and listens again. As in hop_check(), the time
+ * meanwhile goes to the Pico as silence. A retune due meanwhile is done on the way back. */
+static void answer_now(void) {
+    answer_t a = answer;
+    uint32_t t = number * SAMPLES + part * PART;        /* time of the sample at `at` */
+    if (a.check != answer_check(&a) || a.at == answered || (int32_t)(t - a.from) < 0)
+        return;
+    answered = a.at;
+    if ((int32_t)(a.at - t) < 400 || a.count > PLAN_PIECES - 1) {
+        health.no_answer++;
+        return;
+    }
+    uint32_t zero = cyw_cycles() - (cyw_radio_newest() - at) % RING * (US / 40), start = zero + (a.at - t) * US;
+    cyw_radio_capture_stop();
+    int e = cyw_radio_tune(a.mhz);
+    if (e < 0)
+        health.hop_errors++;
+    else {
+        cyw_radio_power(-4);            /* the lowest */
+        tones_back();
+        health.spare = (int32_t)(start - cyw_cycles()) / US;
+        while ((int32_t)(cyw_cycles() - (start - 45 * US)) < 0) {
+        }
+        e = play(pieces, a.count, &start);
+    }
+    if (e == CYW_OK)
+        health.answers++;
+    else
+        health.no_answer++;
+    hop_t h = hop;
+    if (h.check == (h.at ^ h.half_mhz ^ HOP_CHECK) && (int32_t)(t + (cyw_cycles() - zero) / US + 100 - h.at) >= 0)
+        hopped = h.at, here = h.half_mhz;
+    half = here & 1;
+    if (cyw_radio_tune(half ? here / 2 : here / 2 - 1) < 0)
+        health.hop_errors++;
+    cyw_radio_gain_narrow(gain_now);
+    cyw_radio_listen();
+    uint32_t k = ((cyw_cycles() - zero) / US + 150) / PART + 1, then = zero + k * PART * US;
+    for (; k; k--) {
+        memset(b.iq + 2 * PART * part, 0x80, 2 * PART);
+        part_done();
+    }
+    while ((int32_t)(cyw_cycles() - then) < 0) {
+    }
+    at = (cyw_radio_newest() - (cyw_cycles() - then) / (US / 40)) % RING;
 }

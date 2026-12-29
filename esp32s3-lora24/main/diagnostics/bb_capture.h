@@ -1,6 +1,7 @@
 #pragma once
 #include "esp_heap_caps.h"
 static struct {int8_t *chunk[16];unsigned target,phase;volatile unsigned used;} bb_capture;
+static int8_t *bb_memory;              /* 64 KB to use instead of the heap, or NULL */
 IRAM_ATTR static void bb_capture_sink(const modem_iq_t *in,unsigned n){
     for(unsigned j=0;j<n && bb_capture.used<bb_capture.target;j++){
         if(bb_capture.phase++&1u)continue; /* explicit2:1 diagnostic decimation */
@@ -17,10 +18,10 @@ static void modem_capture_bb(unsigned count){
     /* A previous failed stop deliberately retained its storage. The caller
      * has now drained the ring, so it can be released before a new capture. */
     modem_ring_decoder_sink(NULL);
-    for(unsigned j=0;j<16;j++)free(bb_capture.chunk[j]);
+    if(!bb_memory)for(unsigned j=0;j<16;j++)free(bb_capture.chunk[j]);
     memset(&bb_capture,0,sizeof(bb_capture));bb_capture.target=count;unsigned chunks=(count+2047)/2048;
     for(unsigned j=0;j<chunks;j++){
-        bb_capture.chunk[j]=heap_caps_malloc(4096,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+        bb_capture.chunk[j]=bb_memory?bb_memory+4096*j:heap_caps_malloc(4096,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
         if(!bb_capture.chunk[j]){reply("ERR bb_capture_memory\n");goto cleanup;}
     }
     modem_ring_decoder_sink(bb_capture_sink);prepare_rx();
@@ -37,5 +38,5 @@ static void modem_capture_bb(unsigned count){
     modem_stats();reply("END\n");
 cleanup:
     modem_ring_decoder_sink(NULL);
-    for(unsigned j=0;j<16;j++){free(bb_capture.chunk[j]);bb_capture.chunk[j]=NULL;}
+    for(unsigned j=0;j<16;j++){if(!bb_memory)free(bb_capture.chunk[j]);bb_capture.chunk[j]=NULL;}
 }

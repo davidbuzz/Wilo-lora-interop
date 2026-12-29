@@ -53,14 +53,29 @@ int host_rx(const uint8_t *iq, unsigned n, unsigned sync, unsigned invert, uint8
     memcpy(out, text, 256), info[0] = last_cfo, info[1] = last_quality;
     return heard;
 }
+static const elrs_rate_t *rate;
 static void got_elrs(const uint8_t *d, const lora7_header_t *h, const in_info_t *i) {
-    (void)h, elrs_decode(d, 8, text), heard++, last_cfo = i->cfo, last_quality = i->quality;
+    (void)h, elrs_decode_sf(rate->sf, rate->symbols, d, 8, text), heard++, last_cfo = i->cfo, last_quality = i->quality;
 }
-int host_elrs_rx(const uint8_t *iq, unsigned n, unsigned invert, uint8_t *out, int *info) {
-    heard = 0;
+int host_elrs_rx(const uint8_t *iq, unsigned n, unsigned invert, uint8_t *out, int *info, unsigned which) {
+    heard = 0, rate = &elrs_rates[which];
     in_start(got_elrs, 0x12, invert);
-    in_fixed(elrs_symbols(8), 0);
+    in_spread(rate->sf, rate->extra);
+    in_fixed(rate->symbols, 0);
     in_samples(iq, n);
     memcpy(out, text, 8), info[0] = last_cfo, info[1] = last_quality;
     return heard;
+}
+/* The answer to a transmitter at another packet rate, elrs_rates[which] */
+unsigned host_elrs_answer(const uint8_t *p, unsigned invert, int16_t *iq, unsigned which) {
+    static frame_t f;
+    const elrs_rate_t *r = &elrs_rates[which];
+    f.air = (air_t){0, 0x12, invert, 0, 0};
+    f.count = r->symbols;
+    elrs_encode_sf(r->sf, r->symbols, p, 8, f.symbols);
+    tones_make(words, TONES_ELRS, 950);
+    tones_spread(r->sf, r->preamble, r->extra, ELRS_EXTRA);
+    unsigned count = tones_pieces(pieces, MAX_PIECES, &f, TONES_ELRS);
+    tones_spread(7, AIR_PREAMBLE, 0, 0);
+    return play(count, iq);
 }

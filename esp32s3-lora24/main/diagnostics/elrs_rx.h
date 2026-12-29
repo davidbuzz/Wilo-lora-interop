@@ -35,6 +35,7 @@ static unsigned elrs_gaps,elrs_restarts,elrs_nudges;
 static volatile bool elrs_replying; /* elrs_reply.h has the radio */
 static elrs_link_t elrs_link;
 static const uint8_t *elrs_saved_uid(void);
+static const elrs_rate_t *elrs_rate=&elrs_rates[0];   /* the packet rate to receive */
 static portMUX_TYPE elrs_lock=portMUX_INITIALIZER_UNLOCKED;
 static esp_timer_handle_t elrs_timer;
 /* The receiver's sample count is its clock: 4 samples are 1 us, on the same
@@ -207,7 +208,8 @@ static void elrs_stopped(void){
 }
 static bool elrs_listen(void){
     const bool hop=elrs.hop;
-    lora_rx_start(hop?elrs_queue:lora_queue);lora_rx_fixed(elrs_symbols(elrs.bytes),lora_phy.invert?-ELRS_TUNING_HZ:ELRS_TUNING_HZ);
+    lora_rx_start(hop?elrs_queue:lora_queue);lora_rx_fixed(elrs.bytes==8?elrs_rate->symbols:elrs_symbols(elrs.bytes),lora_phy.invert?-ELRS_TUNING_HZ:ELRS_TUNING_HZ);
+    if(elrs.bytes==8)lora_rx_spread(elrs_rate->sf,elrs_rate->extra);
     lora_application=false;
     if(hop){
         elrs_calibrate();set_rf_freq_offset(0,frequency_mhz,0);
@@ -216,6 +218,7 @@ static bool elrs_listen(void){
         elrs_first_began=0;
 #endif
         elrs_mhz=frequency_mhz;elrs_tune_max=elrs_late_max=0;elrs_report_at=0;elrs_link_start(&elrs_link,elrs.bytes);
+        if(elrs.bytes==8)elrs_link.period=elrs_rate->period;
 #if CONFIG_ESP_SDR_BOOT_FOLLOW /* not bound: starts at once if it hears the last radio again, learns any other */
         memcpy(elrs_link.uid,elrs_saved_uid(),4);elrs_order(elrs_link.uid,elrs_link.order);
         elrs_link.known=(elrs_link.uid[0]|elrs_link.uid[1]|elrs_link.uid[2]|elrs_link.uid[3])!=0;
@@ -355,8 +358,9 @@ static void elrs_tune_test(unsigned method,unsigned count){
     (void)modem_idle();reply(h);
 }
 static void elrs_frame(const uint8_t *symbols,unsigned count,uint32_t samples,const lora_rx_info_t *info){
-    if(count!=elrs_symbols(elrs.bytes))return;
-    uint8_t p[13];unsigned wrong=elrs_decode(symbols,elrs.bytes,p);
+    const bool eight=elrs.bytes==8;
+    if(count!=(eight?elrs_rate->symbols:elrs_symbols(elrs.bytes)))return;
+    uint8_t p[13];unsigned wrong=elrs_decode_sf(eight?elrs_rate->sf:7,count,symbols,elrs.bytes,p);
     if(elrs.hop){elrs_hop_frame(p,wrong,samples,info);return;}
     if(wrong<=ELRS_WRONG_MAX)elrs.automatic=false;
     char h[200];unsigned used=snprintf(h,sizeof(h),"ELRSRX %" PRIu32 " %u %" PRId32 " %u %u ",

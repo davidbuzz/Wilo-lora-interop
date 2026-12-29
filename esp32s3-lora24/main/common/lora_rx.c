@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Streaming SF7 receiver, derived from LORA32's INFO19 receiver.
+ * Streaming SF7 and SF6 receiver, derived from LORA32's INFO19 receiver.
  * Differences: SX1280 bandwidths, an area-averaging resampler, symbol
  * alignment during the preamble, and fractional offset tracking. These let it
  * decode a frame that is sent once, and hold sync over long frames. */
 #include "lora_rx.h"
 #include <string.h>
 #include <stdlib.h>
-#define N LORA_N
+static unsigned rx_sf,rx_n,rx_extra;    /* spreading factor, chips in a symbol, see lora_rx_spread() */
+#define N rx_n
 #define MASK (N-1u)
 #define PREAMBLE_QUALITY 70u /* three agreeing peaks are needed as well */
 #define SYNC_QUALITY 50u
@@ -23,13 +24,12 @@ extern int modem_fft_sc16(int16_t *,int,int16_t *);
 extern void modem_dechirp_sc16(const modem_iq_t *,modem_iq_t *,const modem_iq_t *,unsigned);
 #endif
 enum {SEARCH,PREAMBLE,SYNC2,DOWN,PAYLOAD};
-static modem_iq_t up[N] __attribute__((aligned(16))),down[N] __attribute__((aligned(16)));
-static modem_iq_t shifted[N] __attribute__((aligned(16))); /* up, moved by a fraction of a bin */
-static modem_iq_t table[N/2] __attribute__((aligned(16))),window[N] __attribute__((aligned(16))),vector[N] __attribute__((aligned(16)));
-static uint8_t reverse[N];
-static bool initialized;
+static modem_iq_t up[LORA_N] __attribute__((aligned(16))),down[LORA_N] __attribute__((aligned(16)));
+static modem_iq_t shifted[LORA_N] __attribute__((aligned(16))); /* up, moved by a fraction of a bin */
+static modem_iq_t table[LORA_N/2] __attribute__((aligned(16))),window[LORA_N] __attribute__((aligned(16))),vector[LORA_N] __attribute__((aligned(16)));
+static uint8_t reverse[LORA_N];
 static struct {
-    modem_iq_t ring[N],previous;
+    modem_iq_t ring[LORA_N],previous;
     int32_t sum_i,sum_q;
     uint32_t end,end_counted,next_fft,sync2_start;
     int need;                       /* units left in the current output chip */
@@ -58,20 +58,20 @@ HOT static bool near(unsigned a,unsigned b,int limit){int d=signed_bin(a-b);retu
 /* Reference chirp exp(j*2pi*(k^2/2N - k/2 + offset*k/N)). */
 HOT static void build_reference(modem_iq_t *out,int32_t q8,bool negative){
     for(unsigned k=0;k<N;k++){
-        uint32_t p=(uint32_t)(k*k)*(1u<<24)-(k<<31)+(uint32_t)(q8*(int32_t)k)*(1u<<17);
+        uint32_t p=(uint32_t)(k*k)*(1u<<(31-rx_sf))-(k<<31)+(uint32_t)(q8*(int32_t)k)*(1u<<(24-rx_sf));
         if(negative)p=0u-p;
         out[k]=(modem_iq_t){lora_cos(p),lora_sin(p)};
     }
 }
-static void init(void){
-    if(initialized)return;
+static void spread(unsigned sf){
+    if(rx_sf==sf)return;
+    rx_sf=sf;rx_n=1u<<sf;
     lora_trig_init();
     build_reference(up,0,false);build_reference(down,0,true);
     for(unsigned k=0;k<N;k++){
-        unsigned r=0;for(unsigned j=0;j<7;j++)r=(r<<1)|((k>>j)&1);reverse[k]=r;
+        unsigned r=0;for(unsigned j=0;j<sf;j++)r=(r<<1)|((k>>j)&1);reverse[k]=r;
     }
-    for(unsigned k=0;k<N/2;k++){uint32_t p=k<<25;table[reverse[k]>>1]=(modem_iq_t){lora_cos(p),lora_sin(p)};}
-    initialized=true;
+    for(unsigned k=0;k<N/2;k++){uint32_t p=k<<(32-sf);table[reverse[k]>>1]=(modem_iq_t){lora_cos(p),lora_sin(p)};}
 }
 /* Dechirp and FFT one symbol. *residual is the peak's distance from the bin
  * centre in Q8 (Jacobsen's estimator). */
@@ -95,14 +95,14 @@ HOT static unsigned detect(const modem_iq_t *chirp,uint16_t *quality,int32_t *re
         }
     }
 #ifdef LORA_HOST_TEST
-    int32_t vi[N],vq[N];
+    int32_t vi[LORA_N],vq[LORA_N];
     for(unsigned k=0;k<N;k++){
         int32_t i=window[k].i,q=window[k].q,c=chirp[k].i,s=chirp[k].q;
         vi[reverse[k]]=(i*c+q*s)>>15;vq[reverse[k]]=(q*c-i*s)>>15;
     }
     for(unsigned length=2;length<=N;length*=2){unsigned half=length/2,stride=N/length;
         for(unsigned at=0;at<N;at+=length)for(unsigned j=0;j<half;j++){
-            uint32_t p=0u-((uint32_t)(j*stride)<<25);int32_t c=lora_cos(p),s=lora_sin(p);
+            uint32_t p=0u-((uint32_t)(j*stride)<<(32-rx_sf));int32_t c=lora_cos(p),s=lora_sin(p);
             unsigned a=at+j,b=a+half;int32_t i=(vi[b]*c-vq[b]*s)>>15,q=(vi[b]*s+vq[b]*c)>>15,ai=vi[a],aq=vq[a];
             vi[a]=(ai+i)>>1;vq[a]=(aq+q)>>1;vi[b]=(ai-i)>>1;vq[b]=(aq-q)>>1;
         }
@@ -232,7 +232,7 @@ HOT static void tick(void){
      * per symbol. */
     rx.drift=(int32_t)((int64_t)(rx.stats.cfo-fixed_offset)*(int32_t)(N<<rx.shift)*65536/(int64_t)LORA_CARRIER_NOMINAL);
     rx.drifted=0;
-    rx.next_fft=rx.sync2_start+(unsigned)whole+416u+N;
+    rx.next_fft=rx.sync2_start+(unsigned)whole+13u*N/4u+rx_extra*N+N;
     rx.quality_sum=0;rx.symbol_count=rx.expected=0;rx.applied=100000;rx.state=PAYLOAD;
 }
 static void configure(void){
@@ -333,7 +333,8 @@ unsigned lora_rx_raw_check(const uint32_t *words,unsigned *cycles){
     unsigned begin=CYCLES();for(unsigned k=0;k<1000;k++)(void)lora_chip(words+k,raw_taps[k&31][0][0][0],raw_ones);
     *cycles=CYCLES()-begin;return worst;
 }
-void lora_rx_start(lora_packet_fn emit){init();lora7_init();memset(&rx,0,sizeof(rx));rx.emit=emit;fixed_symbols=0;fixed_offset=0;configure();raw_start();}
+void lora_rx_start(lora_packet_fn emit){spread(7);rx_extra=0;lora7_init();memset(&rx,0,sizeof(rx));rx.emit=emit;fixed_symbols=0;fixed_offset=0;configure();raw_start();}
+void lora_rx_spread(unsigned sf,unsigned extra){spread(sf);rx_extra=extra;rx.next_fft=N;rx.applied=100000;}
 void lora_rx_fixed(unsigned symbols,int32_t offset){fixed_symbols=symbols;fixed_offset=offset;}
 HOT void lora_rx_discontinuity(void){
     lora_packet_fn emit=rx.emit;lora_rx_stats_t stats=rx.stats;

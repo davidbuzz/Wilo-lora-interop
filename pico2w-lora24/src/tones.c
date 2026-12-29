@@ -34,39 +34,45 @@ void tones_make(uint32_t *words, int offset, int amplitude) {
     }
 }
 
+static unsigned spread = 7, preamble = AIR_PREAMBLE, extra_symbols, extra_value;
+void tones_spread(unsigned sf, unsigned up, unsigned extra, unsigned value) {
+    spread = sf, preamble = up, extra_symbols = extra, extra_value = value;
+}
+
 /* Phase of the up-chirp x units after its lower edge, 2^32 = a turn. It is a whole number of turns
  * at both ends, so every symbol starts and ends at phase 0 and the frame has no steps. */
 static uint32_t chirp(uint32_t x) {
-    return ((x * x) << 16) - (x << 27);
+    return ((x * x) << (23 - spread)) - (x << 27);
 }
 
-enum { HEAD = AIR_PREAMBLE + 2 };
-_Static_assert(TONES_HEAD * AIR_US == (HEAD + 2) * AIR_SYMBOL + AIR_SYMBOL / 4, "the head ends with a piece");
+_Static_assert(TONES_HEAD * AIR_US == (AIR_PREAMBLE + 4) * AIR_SYMBOL + AIR_SYMBOL / 4, "the head ends with a piece");
 
 static unsigned make(uint16_t *to, unsigned most, const frame_t *f, int offset, unsigned n) {
     const int64_t edge = 1744830464; /* 0.40625 turns in a microsecond: the edge of the channel */
-    const uint32_t end = (HEAD + f->count) * AIR_SYMBOL + 9 * AIR_SYMBOL / 4;
+    const uint32_t symbol = AIR_CHIP << spread, head = preamble + 2, body = head + 3 + extra_symbols;
+    const uint32_t end = (head + extra_symbols + f->count) * symbol + 9 * symbol / 4;
     uint32_t before = 0;        /* also after the head: every symbol ends at phase 0 */
     /* turns of the offset in half a microsecond, and in a whole one; 2^32 = a turn */
     const uint32_t step = (uint32_t)((int64_t)offset * (1ll << 32) / 10);
     uint32_t shift = (uint32_t)((int64_t)offset * (1ll << 32) / 20) + n * step;
-    for (uint32_t t = n * AIR_US, k = n ? HEAD + 3 : 0, from = t; t < end; n++) {
+    for (uint32_t t = n * AIR_US, k = n ? head + 3 : 0, from = t; t < end; n++) {
         if (n >= most)
             return 0;
         t += AIR_US;
         uint32_t phase = 0;
         if (t < end) {
             uint32_t length;
-            while (length = k == HEAD + 2 ? AIR_SYMBOL / 4 : AIR_SYMBOL, t >= from + length)
+            while (length = k == head + 2 ? symbol / 4 : symbol, t >= from + length)
                 from += length, k++;
-            unsigned s = k < AIR_PREAMBLE       ? 0
-                         : k == AIR_PREAMBLE    ? (f->air.sync >> 4) * 8
-                         : k == HEAD - 1        ? (f->air.sync & 15) * 8
-                         : k < HEAD + 3         ? 0
-                                                : f->symbols[k - HEAD - 3] & 127;
+            unsigned s = k < preamble    ? 0
+                         : k == preamble ? (f->air.sync >> 4) * 8
+                         : k == head - 1 ? (f->air.sync & 15) * 8
+                         : k < head + 3  ? 0
+                         : k < body      ? extra_value
+                                         : f->symbols[k - body] & ((1u << spread) - 1);
             uint32_t x = s * AIR_CHIP;
-            phase = chirp((x + t - from) % AIR_SYMBOL) - chirp(x);
-            if ((k >= HEAD && k < HEAD + 3) != (f->air.invert != 0))
+            phase = chirp((x + t - from) % symbol) - chirp(x);
+            if ((k >= head && k < head + 3) != (f->air.invert != 0))
                 phase = 0u - phase;
         }
         int32_t turned = phase - before;

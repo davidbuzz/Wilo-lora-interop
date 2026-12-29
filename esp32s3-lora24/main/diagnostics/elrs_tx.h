@@ -19,6 +19,7 @@ static struct {
     unsigned owner,copy_max,late,status;uint32_t blocks;
     volatile bool stop,done,started;volatile int64_t epoch;
     int64_t begin_at;uint32_t blocks_most;     /* 0: at once, without end */
+    uint32_t period;                            /* samples in a slot */
     unsigned other;                             /* the bank that takes turns with bank 2: 0 or 1 */
     uint32_t hop_slot;unsigned hops,hop_late,hop_took,nudges,channel;
 } etx;
@@ -26,8 +27,8 @@ static esp_timer_handle_t etx_timer;
 static unsigned etx_channel(uint32_t slot){return etx.fixed<ELRS_CHANNELS?etx.fixed:elrs_send_channel(&etx.send,etx.first+slot);}
 IRAM_ATTR static void etx_half(uint32_t *dst,uint32_t half){
     uint64_t at=(uint64_t)half*FEED_HALF;
-    uint32_t slot=(uint32_t)(at/ELRS_TX_PERIOD);
-    lora_stream_render(dst,slot,(uint32_t)(at-(uint64_t)slot*ELRS_TX_PERIOD),FEED_HALF);
+    uint32_t slot=(uint32_t)(at/etx.period);
+    lora_stream_render(dst,slot,(uint32_t)(at-(uint64_t)slot*etx.period),FEED_HALF);
 }
 IRAM_ATTR static void etx_play(void){
     const uint32_t half_cycles=FEED_HALF*6u,ctrl=FEED_WORDS|BIT(19);
@@ -93,7 +94,7 @@ static void elrs_transmit(unsigned seconds,uint32_t id,unsigned channel){
     }
     const lora_phy_t phy=lora_phy;
     (void)lora_phy_bandwidth(812);lora_phy.sync=0x12;lora_phy.invert=ELRS_INVERT(uid);
-    memset(&etx,0,sizeof(etx));etx.fixed=channel;
+    memset(&etx,0,sizeof(etx));etx.fixed=channel;etx.period=ELRS_TX_PERIOD;lora_wave_spread(7,LORA_PREAMBLE,0);
     elrs_send_start(&etx.send,uid,4);
     etx.first=ELRS_PER_HOP*(4u*ELRS_PLACES-1u);         /* one hop before the sync channel */
     bool ok=lora_stream_start((void *)0x3fcc0000u,ELRS_TX_OFFSET,ELRS_TX_PERIOD);

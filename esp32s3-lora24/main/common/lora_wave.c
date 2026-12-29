@@ -29,6 +29,10 @@ static const lora_bw_t widths[]={
     {812500,81920,13,13,5},{1625000,40960,13,13,4},{1250000,4096,1,5,3}};
 lora_phy_t lora_phy={&widths[0],0x12,false};
 int16_t lora_cos_table[1024];
+/* Chips in a symbol, up-chirps in the preamble, and between the down-chirps and the payload */
+#define EXTRA 1u                         /* what the extra ones carry, read from a real radio; ELRS_EXTRA */
+static unsigned wave_n=LORA_N,wave_preamble=LORA_PREAMBLE,wave_extra;
+void lora_wave_spread(unsigned sf,unsigned preamble,unsigned extra){wave_n=1u<<sf;wave_preamble=preamble;wave_extra=extra;}
 static struct {uint32_t *table[2];lora_run_t *runs;unsigned count;uint32_t samples,period,end;} wave;
 
 bool lora_phy_bandwidth(unsigned khz){
@@ -54,12 +58,12 @@ static uint32_t round_to(uint64_t num,uint32_t den,uint32_t unit){
 }
 static bool build_tables(void *memory,uint32_t offset){
     const uint32_t num=lora_phy.bw->tx_num,den=lora_phy.bw->tx_den;
-    const unsigned size=(num/den+1+16+7)&~7u;
+    const unsigned size=(num/den*wave_n/LORA_N+1+16+7)&~7u;
     if(size>LORA_WAVE_TABLE)return false;
     const double turn=18446744073709551616.0,bw=lora_phy.bw->bw,fs=LORA_TX_RATE;
     step.carrier=(uint64_t)(turn*(offset/fs));
     step.linear=(uint64_t)(turn*(bw/(2*fs)));
-    step.square=(uint64_t)(turn*(bw*bw/(2.0*LORA_N*fs*fs)));
+    step.square=(uint64_t)(turn*(bw*bw/(2.0*wave_n*fs*fs)));
     wave.table[0]=memory;wave.table[1]=wave.table[0]+LORA_WAVE_TABLE;
     for(unsigned t=0;t<2;t++)for(unsigned j=0;j<size;j++)wave.table[t][j]=pack(table_phase(t,j),AMPLITUDE);
     return true;
@@ -71,16 +75,17 @@ static unsigned build_runs(lora_run_t *runs,unsigned most,const uint8_t *symbols
     /* All times below are in 1/(128*den) samples. A chip is num such units. */
     const uint32_t unit=128u*den;
     uint64_t at=0;
-    const unsigned head=LORA_PREAMBLE+2,total=head+3+count;
+    const unsigned n=wave_n,head=wave_preamble+2,body=head+3+wave_extra,total=body+count;
     for(unsigned k=0;k<total;k++){
         bool down=k>=head && k<head+3;
-        unsigned chips=k==head+2?32:128,s=0;
-        if(k==LORA_PREAMBLE)s=(lora_phy.sync>>4)*8u;
-        else if(k==LORA_PREAMBLE+1)s=(lora_phy.sync&15u)*8u;
-        else if(k>=head+3)s=symbols[k-head-3]&127u;
+        unsigned chips=k==head+2?n/4:n,s=0;
+        if(k==wave_preamble)s=(lora_phy.sync>>4)*8u;
+        else if(k==wave_preamble+1)s=(lora_phy.sync&15u)*8u;
+        else if(k>=body)s=symbols[k-body]&(n-1u);
+        else if(k>=head+3)s=EXTRA;
         /* Part 0 runs to the band edge, part 1 is the wrapped remainder. */
         for(unsigned part=0;part<(s?2u:1u);part++){
-            uint64_t from=at+(part?(uint64_t)(128-s)*num:0);
+            uint64_t from=at+(part?(uint64_t)(n-s)*num:0);
             uint32_t start=round_to(from,unit,8);
             int64_t index=(int64_t)start*unit-(int64_t)from+(part?0:(int64_t)s*num);
             uint32_t j=index<0?0:round_to((uint64_t)index,unit,4);

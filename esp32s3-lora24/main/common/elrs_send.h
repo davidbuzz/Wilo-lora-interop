@@ -8,21 +8,23 @@
  * by the S3 (test 2) and by the Pico 2 W (test 8). So the setting for our radios is the opposite. */
 #define ELRS_INVERT(uid) (!((uid)[3]&1u))
 #define ELRS_SEND_RATE 7u              /* number of 150 Hz in the SYNC packet */
-/* 8 bytes to 21 symbols; the reverse of elrs_decode(). */
-static void elrs_encode(const uint8_t *in,unsigned bytes,uint8_t *symbols){
+/* The reverse of elrs_decode_sf(). */
+static void elrs_encode_sf(unsigned sf,unsigned count,const uint8_t *in,unsigned bytes,uint8_t *symbols){
     static const uint8_t code[16]={0x00,0x8b,0x4e,0xc5,0x2d,0xa6,0x63,0xe8,0x17,0x9c,0x59,0xd2,0x3a,0xb1,0x74,0xff};
     static const uint8_t white[13]={0xff,0xfe,0xfc,0xf8,0xf0,0xe1,0xc2,0x85,0x0b,0x17,0x2f,0x5e,0xbc};
     unsigned at=0;
-    for(unsigned k=0;k<elrs_symbols(bytes);k++){
-        unsigned n=k<8?5u:7u,gray=0,v=0;
+    for(unsigned k=0;k<count;k++){
+        const bool few=k<8 && sf>6;unsigned n=few?sf-2u:sf,gray=0,v=0;
         for(unsigned j=0;j<n && at<16*bytes;j++,at++){
             const unsigned c=at%(2*bytes),byte=in[c/2]^white[c/2],word=code[c&1u?byte>>4:byte&15u];
             gray|=(word>>(7u-at/(2*bytes))&1u)<<j;
         }
         for(;gray;gray>>=1)v^=gray;
-        symbols[k]=((k<8?v<<2:v)+1u)&127u;
+        symbols[k]=((few?v<<2:v)+1u)&((1u<<sf)-1u);
     }
 }
+/* 8 bytes to 21 symbols, 150 Hz */
+static void elrs_encode(const uint8_t *in,unsigned bytes,uint8_t *symbols){elrs_encode_sf(7,elrs_symbols(bytes),in,bytes,symbols);}
 typedef struct {
     uint8_t uid[4];                    /* binding-ID bytes 2 to 5 */
     unsigned ratio;                    /* telemetry, 0 none, 4 = 1:16 as in SYNC. Those slots stay empty */

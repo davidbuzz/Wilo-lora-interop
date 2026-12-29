@@ -21,6 +21,12 @@
 #include "elrs_link.h"
 #include "elrs_out.h"
 #endif
+#ifdef LORA_HOP
+#include "elrs_send.h"
+#include "tones.h"
+#include "hardware/flash.h"
+#include "pico/flash.h"
+#endif
 #include "radio.h"              /* made from chip.c */
 
 #if defined LORA_RX && defined LORA_TX
@@ -120,14 +126,131 @@ static int64_t armed_at;
 static volatile uint32_t wish_number, wish_at, wish_channel;
 static volatile bool follow_lit;       /* following: while the S3's LED is green, see etx_colour() in elrs_tx.h.
                                         * Learning: flickers */
-enum { IQ_US = 5000000 };       /* a SYNC packet comes every 2.1 s, if the IQ is set right */
+/* While searching: each IQ setting of each packet rate in turn. A SYNC packet comes every 320 packets, 2.1 s at
+ * 150 Hz, if both are right. A command can hold one rate. */
+static const elrs_rate_t *rate = &elrs_rates[0];
+static int only_rate = -1;
+static void rate_set(void) {            /* after in_start() */
+    in_spread(rate->sf, rate->extra);
+    in_fixed(rate->symbols, -100000);
+}
+#define IQ_US (rate->period * 750)
 static int64_t iq_at;
+static bool iq_first;
 static volatile uint32_t follow_good, follow_other, follow_stray;
+
+/* ---- answering, tests 9a and 10: ExpressLRS link statistics in the slots that the telemetry ratio in the SYNC
+ * packet leaves empty. Only to the bench sender's made-up ID and to the radio saved with /bind. Core 1 makes the
+ * packet, core 0 the pieces, the chip sends on time: answer_now() in chip.c. ---- */
+#ifdef LORA_HOP
+#define SAVED_AT (PICO_FLASH_SIZE_BYTES - 2 * FLASH_SECTOR_SIZE)
+typedef struct {
+    uint32_t mark;
+    uint8_t uid[4], model;      /* the model number the radio gave; 0xff: Model Match off */
+} saved_t;
+enum { SAVED_MARK = 0x31534c45 };
+static const uint8_t bench[4] = {0x39, 0x85, 0x57, 0x9d};
+static saved_t saved;
+static elrs_msp_t msp;
+static volatile int new_model = -1;
+static float rssi_mean;
+static volatile int8_t snr;
+static struct {
+    volatile uint32_t number;
+    answer_t when;
+    const elrs_rate_t *rate;
+    uint8_t symbols[24];
+} job;
+
+static bool its_ours(const uint8_t *id) {
+    return saved.mark == SAVED_MARK && !((id[0] ^ saved.uid[0]) & 127) && !memcmp(id + 1, saved.uid + 1, 3);
+}
+/* The SYNC packets are for this receiver's model number */
+static bool mine(void) { return link.mask == (~(its_ours(link.uid) ? saved.model : 0xff) & 0x3f); }
+
+static void answer_heard(const uint8_t *p, const in_info_t *info) {
+    float q = info->quality < 1 ? 1 : info->quality > 999 ? 999 : info->quality;
+    snr = lrintf(40 * log10f(q / (1000 - q)));
+    /* RSSI_FULL: found on the bench next to the S3, so only roughly right */
+    enum { RSSI_FULL = -20 };
+    float dbm = 10 * log10f((level + 1) / 65025.f) + RSSI_FULL - 3 * air.gain;
+    rssi_mean = rssi_mean < 0 ? rssi_mean + (dbm - rssi_mean) / 32 : dbm;
+    if ((p[0] & 3) == 1 && its_ours(link.uid) && elrs_msp_packet(&msp, p)) {
+        int model = elrs_msp_model(&msp);
+        if (model >= 0 && model != saved.model)
+            new_model = model;
+    }
+}
+
+static void answer_plan(void) {         /* core 1, once per block */
+    static uint32_t last;
+    unsigned silent = elrs_silent(link.ratio), step = silent < 8 ? 8 : silent;
+    if (link.state != ELRS_TRACK || now_us - link.good > 100000 || silent < 2 ||
+        (memcmp(link.uid, bench, 4) && !its_ours(link.uid)))
+        return;
+    uint32_t empty = (link.count + step) & ~(step - 1);
+    int64_t at = link.end + (int64_t)(int32_t)(empty - link.count) * link.period - rate->air;
+    if (empty == last || at - now_us > 16000 || at - now_us < 12000)
+        return;
+    last = empty;
+    int dbm = lrintf(rssi_mean);
+    elrs_stats_t s = {dbm > -1 ? 1 : dbm < -127 ? 127 : -dbm, elrs_rc_quality(&sticks, link.count, silent), snr, mine(), msp.confirm};
+    uint8_t p[8];
+    elrs_reply_packet(link.uid, &s, p);
+    elrs_encode_sf(rate->sf, rate->symbols, p, 8, job.symbols);
+    job.rate = rate;
+    job.when.at = (uint32_t)at;
+    job.when.from = (uint32_t)at - (rate->period - rate->air) + 30;
+    job.when.mhz = 2403 + link.order[elrs_place(&link, empty)];
+    __dmb();
+    job.number++;
+}
+
+static void take_blocks(void);
+static void answer_poll(void) {         /* core 0 */
+    static uint32_t passed;
+    static uint16_t made[PLAN_PIECES];
+    static frame_t f;
+    if (job.number == passed)
+        return;
+    passed = job.number;
+    __dmb();
+    answer_t a = job.when;
+    f.air = (air_t){.sync = 0x12, .invert = air.invert};
+    f.count = job.rate->symbols;
+    memcpy(f.symbols, job.symbols, f.count);
+    tones_spread(job.rate->sf, job.rate->preamble, job.rate->extra, ELRS_EXTRA);
+    unsigned n = tones_pieces(made, PLAN_PIECES - 1, &f, TONES_ELRS);
+    if (!n)
+        return;
+    made[n] = made[n - 1] ^ TONE_WORDS;
+    take_blocks();
+    for (unsigned k = 0; k < n + 1; k += 1024) {
+        ok("answer", radio_write_pieces(k, MIN(1024, n + 1 - k), made + k), 0);
+        take_blocks();
+    }
+    a.count = n, a.check = answer_check(&a);
+    ok("answer", radio_write_answer(&a), 0);
+}
+
+static void saved_write(void *unused) {
+    static uint8_t page[FLASH_PAGE_SIZE];
+    memcpy(page, &saved, sizeof saved);
+    flash_range_erase(SAVED_AT, FLASH_SECTOR_SIZE);
+    flash_range_program(SAVED_AT, page, sizeof page);
+}
+
+static void saved_store(void) {
+    int e = flash_safe_execute(saved_write, NULL, 500);
+    printf(e ? "ERROR flash %d\n" : "SAVED model=%d\n", e ? e : saved.model);
+}
+#endif
 
 static void on_packet(const uint8_t *, const lora7_header_t *, const in_info_t *);
 
 static void follow_start(void) {
     elrs_link_start(&link, 8);
+    link.period = rate->period;
     if (uid[0] | uid[1] | uid[2] | uid[3])
         elrs_link_bind(&link, uid);
     else if (hint[0] | hint[1] | hint[2] | hint[3]) {
@@ -135,7 +258,7 @@ static void follow_start(void) {
         elrs_order(link.uid, link.order);
         link.known = true;              /* a SYNC packet from another radio undoes it */
     }
-    iq_at = now_us + IQ_US;
+    iq_at = now_us + IQ_US, iq_first = air.invert;
     elrs_rc_start(&sticks);
     tuned = armed = -1;
     follow_good = follow_other = follow_stray = 0;
@@ -163,10 +286,13 @@ static void follow_block(void) {        /* once per block of 256 us */
     if (link.state != ELRS_SEARCH)
         iq_at = now_us + IQ_US;
     else if (!link.bound && now_us >= iq_at) {  /* nobody: the ID decides on the IQ, so try the other */
-        iq_at = now_us + IQ_US;
         air.invert = !air.invert;
+        if (air.invert == iq_first && only_rate < 0)
+            rate = rate + 1 == elrs_rates + ELRS_RATES ? elrs_rates : rate + 1;
+        link.period = rate->period;
+        iq_at = now_us + IQ_US;
         in_start(on_packet, air.sync, air.invert);
-        in_fixed(elrs_symbols(8), -100000);
+        rate_set();
     }
     int here = elrs_link_channel(&link, now_us, GUARD_US, &change);
     if (here != tuned) {
@@ -185,9 +311,9 @@ static void follow_block(void) {        /* once per block of 256 us */
         follow_arm(next, change);
 }
 
-static void follow_packet(const uint8_t *symbols) {
+static void follow_packet(const uint8_t *symbols, const in_info_t *info) {
     uint8_t p[8];
-    if (elrs_decode(symbols, 8, p) > 3) {
+    if (elrs_decode_sf(rate->sf, rate->symbols, symbols, 8, p) > 3) {
         follow_stray++;
         return;
     }
@@ -199,6 +325,11 @@ static void follow_packet(const uint8_t *symbols) {
     follow_good++;
     if (link.state != ELRS_TRACK)
         return;
+#ifdef LORA_HOP
+    answer_heard(p, info);
+    if (its_ours(link.uid) && !mine())
+        return;                         /* its sticks are for another model */
+#endif
     elrs_rc_slot(&sticks, link.count);
     if ((p[0] & 3) == 0)
         elrs_rc_packet(&sticks, p, link.count, link.wide, link.ratio, at);
@@ -206,7 +337,7 @@ static void follow_packet(const uint8_t *symbols) {
 
 static void on_packet(const uint8_t *data, const lora7_header_t *h, const in_info_t *info) {
     if (following) {
-        follow_packet(data);
+        follow_packet(data, info);
         if (!packets)
             return;
     }
@@ -225,12 +356,17 @@ static void on_packet(const uint8_t *data, const lora7_header_t *h, const in_inf
 
 static void __not_in_flash_func(receiver)(void) {       /* core 1 */
     uint32_t last = 0;
+#ifdef LORA_HOP
+    flash_safe_execute_core_init();
+#endif
     in_start(on_packet, air.sync, air.invert);
     while (true) {
         if (again) {
+            if (only_rate >= 0)
+                rate = &elrs_rates[only_rate];
             in_start(on_packet, air.sync, air.invert);
             if (elrs_channel >= 0)
-                in_fixed(elrs_symbols(8), -100000);
+                rate_set();
             if (following)
                 follow_start();
             __dmb();
@@ -255,6 +391,10 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
         in_samples(b->iq, SAMPLES);
         if (following)
             follow_block();
+#ifdef LORA_HOP
+        if (following)
+            answer_plan();
+#endif
         __dmb();
         in_r++;
     }
@@ -302,12 +442,22 @@ static void follow_poll(void) { /* core 0 */
     uint32_t good = follow_good;
     unsigned silent = elrs_silent(link.ratio), count = link.count + (uint32_t)((now_us - link.end) / link.period);
     static const char *const names[] = {"search", "learn", "follow"};
-    printf("HOP %s iq=%d uid=%02x%02x%02x%02x packets=%lu quality=%u%% total=%lu other=%lu damaged=%lu sticks=%u,%u,%u,%u arm=%u %s%s\n",
-           names[link.state], air.invert, link.uid[0], link.uid[1], link.uid[2], link.uid[3], good - last_good,
+    printf("HOP %s rate=%u iq=%d uid=%02x%02x%02x%02x packets=%lu quality=%u%% total=%lu other=%lu damaged=%lu sticks=%u,%u,%u,%u arm=%u %s%s\n",
+           names[link.state], rate->hz, air.invert, link.uid[0], link.uid[1], link.uid[2], link.uid[3], good - last_good,
            link.state == ELRS_TRACK ? elrs_rc_quality(&sticks, count, silent) : 0, good, follow_other, follow_stray,
            sticks.channel[0], sticks.channel[1], sticks.channel[2], sticks.channel[3], sticks.channel[4],
            sticks.live ? "live" : "failsafe",
            link.state == ELRS_SEARCH || link.matched ? "" : " model-match-on");
+#ifdef LORA_HOP
+    health_t h = {0};
+    radio_read_health(&h);
+    printf("ANSWER sent=%lu late=%lu spare=%ldus load=%luus pieces_late=%lu rssi=%.0f snr=%.1f model=%u match=%u behind=%lu lost=%lu\n", h.answers,
+           h.no_answer, h.spare, h.load, h.tx_late, rssi_mean, snr / 4.f, saved.model, mine(), h.behind, h.lost);
+    if (new_model >= 0) {
+        saved.model = new_model, new_model = -1;
+        saved_store();
+    }
+#endif
     last_good = good;
 }
 
@@ -321,7 +471,7 @@ static void print_packets(void) {
         }
         if (elrs_channel >= 0) {
             uint8_t p[8];
-            unsigned wrong = elrs_decode(t->data, 8, p);
+            unsigned wrong = elrs_decode_sf(rate->sf, rate->symbols, t->data, 8, p);
             printf("ELRS %d %lu %u %u %ld ", t->channel, t->at, wrong, t->info.quality, t->info.cfo);
             for (int k = 0; k < 8; k++)
                 printf("%02x", p[k]);
@@ -407,8 +557,12 @@ static void help(void) {
 #ifdef LORA_RX
            "  /gain N          0 to 7, 3 dB each\n"
            "  /rx 0|1          stop or start receiving\n"
-           "  /elrs CH         hear ExpressLRS 150 Hz packets on channel 0 to 79, -1 = LoRa again\n"
+           "  /elrs CH         hear ExpressLRS packets on channel 0 to 79, -1 = LoRa again\n"
            "  /hop ID          follow an ExpressLRS transmitter: binding-ID bytes 2 to 5 in hex, or learn\n"
+           "  /rate HZ         ExpressLRS packet rate: 150 or 250, 0 = search all\n"
+#ifdef LORA_HOP
+           "  /bind            answer the radio followed now, and remember it\n"
+#endif
            "  /packets 0|1     print every ExpressLRS packet\n"
 #endif
            "  /freq MHZ        middle of the channel, in steps of 0.5\n"
@@ -500,6 +654,29 @@ static void command(char *line) {
             air.invert = !(uid[3] & 1);     /* see ELRS_INVERT in elrs_send.h */
         elrs_channel = ELRS_SYNC_CHANNEL;
         following = true;
+    } else if (!strcmp(line, "/rate")) {
+        int found = -1;
+        if (!number(arg, 0, 1000, &v))
+            return;
+        for (unsigned k = 0; k < ELRS_RATES; k++)
+            if (elrs_rates[k].hz == v)
+                found = k;
+        if (v && found < 0) {
+            printf("ERROR 0, 150 or 250\n");
+            return;
+        }
+        only_rate = found;
+#ifdef LORA_HOP
+    } else if (!strcmp(line, "/bind")) {        /* answer the radio we follow now, also after a power cycle */
+        if (link.state != ELRS_TRACK || now_us - link.good > 100000) {
+            printf("ERROR follow a radio first\n");
+            return;
+        }
+        saved = (saved_t){.mark = SAVED_MARK, .model = 0xff};
+        memcpy(saved.uid, link.uid, 4);
+        saved_store();
+        return;
+#endif
     } else if (!strcmp(line, "/packets")) {
         if (!number(arg, 0, 1, &v))
             return;
@@ -531,6 +708,14 @@ int main(void) {
     cyw_check(cyw_run(&radio));
     cyw_check(radio_start(&result));
     cyw_check(result);
+#ifdef LORA_HOP
+    memcpy(&saved, (const void *)(XIP_BASE + SAVED_AT), sizeof saved);
+    if (saved.mark == SAVED_MARK)
+        memcpy(hint, saved.uid, 4);
+    elrs_msp_start(&msp);
+    static uint32_t words[8192];
+    tones_make(words, TONES_ELRS, 1);   /* for the table of starts */
+#endif
 #ifdef LORA_RX
     multicore_launch_core1(receiver);
     listen();
@@ -563,6 +748,9 @@ int main(void) {
         take_blocks();
         follow_poll();
         take_blocks();
+#ifdef LORA_HOP
+        answer_poll();
+#endif
         print_packets();
 #endif
 #ifdef LORA_TX

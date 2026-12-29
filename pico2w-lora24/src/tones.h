@@ -21,9 +21,12 @@ static inline int tones_offset(unsigned half_mhz) { return half_mhz & 1 ? 35 : 3
 enum { TONES_ELRS = -26 };
 /* Fills the sample memory's 8192 words, packed as cyw_radio_word(), and the table of starts. */
 void tones_make(uint32_t *words, int offset, int amplitude);
+/* Another spreading factor, 6 or 7, preamble and number of up-chirps between the down-chirps and the payload,
+ * and what those carry. At first 7, AIR_PREAMBLE and none. */
+void tones_spread(unsigned sf, unsigned preamble, unsigned extra, unsigned value);
 /* Writes the first word of each piece; returns their number, 0 if it is too much. */
 unsigned tones_pieces(uint16_t *to, unsigned most, const frame_t *frame, int offset);
-/* The same, but leaves out the first TONES_HEAD: preamble and sync word, 16.25 symbols or 2560 us exactly.
+/* The same for the settings at the start, but leaves out the first TONES_HEAD: preamble and sync word, 16.25 symbols or 2560 us exactly.
  * They are the same for every frame with this sync word, IQ and offset. */
 enum { TONES_HEAD = 2560 };
 unsigned tones_pieces_after(uint16_t *to, unsigned most, const frame_t *frame, int offset);

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Streaming SF7 receiver for one Cortex-M33 core. The packet logic (preamble, symbol alignment,
+ * Streaming SF7 and SF6 receiver for one Cortex-M33 core. The packet logic (preamble, symbol alignment,
  * sync word, offset tracking) is from ../../esp32s3-lora24/main/common/lora_rx.c; the resampler and
  * the FFT are new. */
 #include "lora_in.h"
@@ -30,21 +30,23 @@ static uint32_t shadd16(uint32_t a, uint32_t b) { return two((LO(a) + LO(b)) >> 
 static uint32_t shsub16(uint32_t a, uint32_t b) { return two((LO(a) - LO(b)) >> 1, (HI(a) - HI(b)) >> 1); }
 #endif
 
-enum { N = AIR_N, MASK = N - 1, PREAMBLE_QUALITY = 70, SYNC_QUALITY = 50 };
+enum { MOST = AIR_N, PREAMBLE_QUALITY = 70, SYNC_QUALITY = 50 };
 enum { SEARCH, PREAMBLE, SYNC2, DOWN, PAYLOAD };
 /* Resampler: 1 MS/s to 812.5 kS/s. Time in 1/416 us, so a chip is 512. */
 enum { TAPS = 12, PHASES = 32, PER_SAMPLE = 416, PER_CHIP = 512, BLOCK = 256, NEED = 32 };
 
+static int SF, N, MASK;        /* spreading factor, chips in a symbol */
+static unsigned extra_symbols;  /* up-chirps between the down-chirps and the payload */
 static int16_t cosine[1024];
-static uint32_t up[N], down[N], shifted[N], twiddle[N / 2];     /* I in the low half, Q in the high */
-static uint8_t reversed[N];
+static uint32_t up[MOST], down[MOST], shifted[MOST], twiddle[MOST / 2];     /* I in the low half, Q in the high */
+static uint8_t reversed[MOST];
 static int16_t taps[PHASES][TAPS];
 static bool ready;
 in_stats_t in_stats;
 int in_place;
 
 static struct {
-    uint32_t ring[N];
+    uint32_t ring[MOST];
     int16_t i[TAPS + 4 + BLOCK], q[TAPS + 4 + BLOCK];
     int index, fraction;        /* of the next chip */
     uint32_t end, next_fft, sync2_start;
@@ -68,8 +70,24 @@ static inline uint32_t turn(uint32_t p, bool conjugate) {       /* e^jp or e^-jp
 }
 
 static void HOT(reference)(uint32_t *out, int32_t q8, bool negative) {
-    for (uint32_t k = 0; k < N; k++)
-        out[k] = turn(k * k * (1u << 24) - (k << 31) + (uint32_t)(q8 * (int32_t)k) * (1u << 17), negative);
+    for (uint32_t k = 0; k < (uint32_t)N; k++)
+        out[k] = turn(k * k * (1u << (31 - SF)) - (k << 31) + (uint32_t)(q8 * (int32_t)k) * (1u << (24 - SF)), negative);
+}
+
+static void spread(int sf) {
+    if (SF == sf)
+        return;
+    SF = sf, N = 1 << sf, MASK = N - 1;
+    reference(up, 0, false);
+    reference(down, 0, true);
+    for (unsigned k = 0; k < (unsigned)N; k++) {
+        unsigned r = 0;
+        for (unsigned j = 0; j < (unsigned)SF; j++)
+            r = r << 1 | (k >> j & 1);
+        reversed[k] = r;
+    }
+    for (unsigned k = 0; k < (unsigned)N / 2; k++)
+        twiddle[k] = turn(k << (32 - SF), false);
 }
 
 static void init(void) {
@@ -78,16 +96,6 @@ static void init(void) {
     lora7_init();
     for (int k = 0; k < 1024; k++)
         cosine[k] = lroundf(32767 * cosf(k * 6.28318531f / 1024));
-    reference(up, 0, false);
-    reference(down, 0, true);
-    for (unsigned k = 0; k < N; k++) {
-        unsigned r = 0;
-        for (unsigned j = 0; j < 7; j++)
-            r = r << 1 | (k >> j & 1);
-        reversed[k] = r;
-    }
-    for (unsigned k = 0; k < N / 2; k++)
-        twiddle[k] = turn(k << 25, false);
     /* Low pass to 0.45 MHz that also undoes the droop of the chip's sum of four */
     for (int p = 0; p < PHASES; p++) {
         float h[TAPS], sum = 0;
@@ -118,7 +126,8 @@ static inline uint32_t turned_back(uint32_t v, uint32_t w) {
 
 /* Dechirps the newest symbol. *residual: the peak's distance from the middle of its bin, Q8. */
 static unsigned HOT(detect)(const uint32_t *chirp, uint16_t *quality, int32_t *residual) {
-    uint32_t v[N], seen = 0;
+    uint32_t v[MOST], seen = 0;
+    const unsigned N = 1u << SF, MASK = N - 1;
     for (unsigned k = 0; k < N; k++) {
         uint32_t w = rx.ring[k], sign = w >> 15 & 0x00010001u;
         seen |= w ^ ((sign << 16) - sign);
@@ -174,6 +183,11 @@ static int32_t fixed_offset;
 
 void in_fixed(unsigned symbols, int32_t offset) {
     fixed_symbols = symbols, fixed_offset = offset;
+}
+
+void in_spread(int sf, unsigned extra) {
+    spread(sf), extra_symbols = extra;
+    in_gap();
 }
 
 static void finish(void) {
@@ -290,7 +304,7 @@ static void HOT(tick)(void) {
     /* One crystal makes the carrier and the symbol rate, so the offset also tells the clock error */
     rx.drift = (int64_t)(in_stats.cfo - fixed_offset) * (N * NEED) * 65536 / 2440000000ll;
     rx.drifted = 0;
-    rx.next_fft = rx.sync2_start + (unsigned)whole + 13 * N / 4 + N;
+    rx.next_fft = rx.sync2_start + (unsigned)whole + 13 * N / 4 + extra_symbols * N + N;
     rx.quality_sum = 0;
     rx.count = rx.expected = 0;
     rx.applied = 100000;
@@ -307,6 +321,7 @@ void in_gap(void) {
 
 void in_start(in_packet_fn emit, uint8_t sync, bool invert) {
     init();
+    spread(7), extra_symbols = 0;
     rx.emit = emit;
     rx.sync1 = (sync >> 4) * 8, rx.sync2 = (sync & 15) * 8;
     rx.invert = invert;

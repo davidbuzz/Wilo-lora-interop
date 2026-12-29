@@ -17,6 +17,8 @@ void in_start(in_packet_fn, uint8_t sync, bool invert);
 /* After in_start(): frames without a header, this many symbols. They go to the callback as they
  * are, the count in h->length. offset: how much of the CFO is known tuning, Hz. 0 = normal frames. */
 void in_fixed(unsigned symbols, int32_t offset);
+/* After in_start(): another spreading factor, 6 or 7, and up-chirps between the down-chirps and the payload */
+void in_spread(int sf, unsigned extra);
 void in_gap(void);              /* samples are missing: look for a preamble again */
 void in_samples(const uint8_t *iq, unsigned count);
 extern in_stats_t in_stats;

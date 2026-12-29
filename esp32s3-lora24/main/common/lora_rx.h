@@ -20,6 +20,9 @@ void lora_rx_start(lora_packet_fn);
  * this many symbols. emit gets the symbols instead of bytes. offset is the part
  * of the carrier offset, in Hz, that comes from tuning and not from the crystals. */
 void lora_rx_fixed(unsigned symbols,int32_t offset);
+/* After lora_rx_start, before the stream runs: another spreading factor, 6 or 7, and how many up-chirps come between
+ * the down-chirps and the payload. */
+void lora_rx_spread(unsigned sf,unsigned extra);
 void lora_rx_block(const modem_iq_t *,unsigned);
 /* The same receiver fed with ADC words (a ring of 16384), 812.5 kHz only. */
 void lora_rx_raw(const uint32_t *words,unsigned first,unsigned count);

@@ -1,7 +1,15 @@
 # Test 10: interop with the TX16S
 
-**Status: pass at 150 packets a second.** 2026-12-29. Both boards receive the TX16S, and it accepts the S3's
-answers.
+**Status: in progress.** Started 2026-12-29. 150 packets a second passes with the S3. The test is done when both the S3 and
+the Pico 2 W have a two-way link with the TX16S at 150, 250 and 500.
+
+| | S3 receives | S3 answers | Pico 2 W receives | Pico 2 W answers |
+|---|---|---|---|---|
+| 150 | **Pass** | **Pass** | **Pass** | Not yet |
+| 250 | **Pass** | Sent, not confirmed on the radio | **Pass** | Not working: too late |
+| 500 | Not yet | Not yet | Not yet | Not yet |
+
+Model Match on and off, and the S3's gain: **pass**, below. The steps are at 150 unless they say otherwise.
 
 The goal is 100% compatibility with ExpressLRS 3.x, taken from its published source and proven on a real RadioMaster
 TX16S MK3. Our own two boards agreeing with each other does not count: that hid the mistakes listed below.
@@ -126,6 +134,47 @@ stick packets both ways (both switch modes, 16 channels), SYNC, the answer byte 
 from the radio. All agree.
 
 The S3 gives up one packet before every answer. At telemetry ratios 1:2 and 1:4 it answers only every 8th slot.
+
+## 250 and 500 packets a second
+
+These are the usual rates in the RC hobby; 150 and slower are for long range. One firmware does all rates. From power-up it tries each rate with both I/Q directions until it hears a radio, with no command.
+
+### 250
+
+`250 2.4G`, telemetry 1:16, Model Match on, radio lying still, antennas about 10 cm apart. The radio then sends 234.4 packets a second.
+
+| | Pico 2 W | S3 |
+|---|---|---|
+| Packets a second | 233 to 235 | 233.3 over 23.9 s |
+| Quality | 98 to 100% | 100% |
+| Failsafes | none seen | 0 |
+| Following after | about 15 s | 18.5 s |
+
+Both search 150 first, for 10 s.
+
+### Answers at 250
+
+- **S3:** followed for 24 s while answering: 387 answers sent, 1 not sent, 218.6 packets a second, quality 92 to 93%, no failsafe.
+  Whether the TX16S accepts them (C on its screen) has not been confirmed yet.
+- **Pico 2 W:** sends none. It is ready about 0.16 ms after the answer should begin, so the chip gives up each one. Most of
+  the time, 0.56 ms, goes into loading the stored tones.
+- The two extra up-chirps at SF6 both carry the value 1: read from raw recordings of the TX16S, all 8 packets.
+
+### What differs, from ExpressLRS's source
+
+| | 150 | 250 | 500 |
+|---|---|---|---|
+| Spreading factor | 7 | 6 | 5 |
+| Error correction, long interleaved | 4/8 | 4/8 | 4/6 |
+| Packet to packet | 6666 us | 4000 us | 2000 us |
+| Packet on the air | 5868 us | 3328 us | 1507 us |
+| Number in SYNC | 7 | 6 | 4 |
+
+At SF6 there are two more up-chirps before the payload, and its first 8 symbols carry all their bits.
+The bit layout is the one in `tools/elrs_phy.py`, worked out by the waybeam-sdr project.
+
+The Pico's code for 250 also passes on a PC: `python3 pico2w-lora24/tests/test_host.py`.
+The Pico's `/rate 150` or `/rate 250` holds one rate; `/rate 0` searches again.
 
 ## What was wrong
 

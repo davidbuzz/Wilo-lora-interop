@@ -11,6 +11,7 @@
  *   ELRSSHOW <0|1>               report for ten seconds (repeat to continue):
  *     ELRSFLY <ms> <link state> <live> <quality %> <frames> <failsafes> <dropped samples> <receiver restarts> <oscillator corrections> <channels, 16>
  *   ELRSPIN                      read our own output back from the pin
+ *   ELRSCAP <channel> <count>    raw samples, 2 MS/s
  *   ELRSFAULT <0..2>             while receiving: 0 hang, 1 stop the receiver, 2 lose samples
  *
  * Commands that need the radio stop this. It starts again ten seconds after the
@@ -30,6 +31,7 @@
 static struct {uint8_t version,uid[4],invert,output,bound;} elrs_saved={.version=1,.output=1};
 static const uint8_t *elrs_saved_uid(void){return elrs_saved.uid;}
 static elrs_rc_t elrs_rc;
+static volatile bool elrs_waves_gone;  /* a raw recording took the memory of the chirps, see elrs_reply.h */
 /* The model number the radio gave this receiver, kept in flash. 0xff, as in a new receiver: Model Match off */
 static uint8_t elrs_model=0xff;
 static int elrs_model_new=-1;static int64_t elrs_model_at;
@@ -152,8 +154,9 @@ static void elrs_fly_poll(void){
     }
     elrs_feed();
 #if CONFIG_ESP_SDR_BOOT_FOLLOW
-    static int64_t other_at;            /* nothing heard for 5 s: the other I/Q setting */
-    if(!other_at || elrs_link.state!=ELRS_SEARCH)other_at=now+5000000;
+    /* Nothing heard for 750 packets, 5 s at 150 Hz: the other I/Q setting, and after both the next packet rate */
+    static int64_t other_at;static uint8_t tried;
+    if(!other_at || elrs_link.state!=ELRS_SEARCH){other_at=now+elrs_rate->period*750;tried=0;}
     if(elrs_link.state==ELRS_TRACK && elrs_link.track_got>=200){memcpy(elrs_saved.uid,elrs_link.uid,4);elrs_saved.invert=lora_phy.invert;}
     if(elrs_model_new>=0 && now>=elrs_model_at){            /* the radio has had its confirmation by now */
         elrs.fly=false;while(elrs_replying)vTaskDelay(1);
@@ -165,7 +168,9 @@ static void elrs_fly_poll(void){
     }
     if(now>=other_at){                  /* with Model Match it needs two SYNC packets: keep the first */
         uint8_t maybe[4];memcpy(maybe,elrs_link.maybe,4);
-        other_at=0;elrs_saved.invert^=1u;elrs_fly_start();memcpy(elrs_link.maybe,maybe,4);return;
+        other_at=now+1;elrs_saved.invert^=1u;
+        if(++tried==2){tried=0;elrs_rate=elrs_rate+1==elrs_rates+ELRS_RATES?elrs_rates:elrs_rate+1;}
+        elrs_fly_start();other_at=now+elrs_rate->period*750;memcpy(elrs_link.maybe,maybe,4);return;
     }
 #endif
     /* Packets are timed on the link's clock, so failsafe is too. */
@@ -238,6 +243,14 @@ static bool elrs_fly_command(const char *line){
         else{vTaskSuspendAll();esp_rom_delay_us(12000);(void)xTaskResumeAll();} /* the decoder falls behind */
     }else if(sscanf(line,"ELRSGAIN %u %c",&n,&extra)==1 && n<=83){ /* without a stop; 83: the hardware's own control */
         gain_mode=n==83?GAIN_HARDWARE:GAIN_MANUAL;gain_code=n==83?40:n;elrs_gain_fixed=true;gain_apply();reply("OK\n");
+    }else if(sscanf(line,"ELRSCAP %u %u %c",&uid,&n,&extra)==2 && uid<ELRS_CHANNELS && n>=2048 && n<=32768){
+        /* raw samples of channel 0..79 at 2 MS/s, see bb_capture.h */
+        if(!modem_idle())return true;
+        frequency_mhz=ELRS_LO_FIRST+uid;rx_ready=false;prepare_rx();modem_mix=1;modem_conjugate=true;
+#if CONFIG_ESP_SDR_BOOT_FOLLOW
+        bb_memory=(int8_t *)0x3fcb0000u;elrs_waves_gone=true;    /* the chirps for the answers are made again */
+#endif
+        modem_capture_bb(n);bb_memory=NULL;
     }else if(!strcmp(line,"ELRSPIN"))elrs_pin_test();
     else return false;
     return true;

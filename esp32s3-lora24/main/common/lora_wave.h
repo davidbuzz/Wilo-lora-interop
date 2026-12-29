@@ -20,6 +20,9 @@ void lora_wave_render(uint32_t *dst,uint32_t offset,uint32_t words);
 #define LORA_STREAM_SLOTS 8u
 #define LORA_STREAM_RUNS 84u        /* 12 + 2 + 3 and 32 symbols, two runs each */
 #define LORA_STREAM_BYTES (2u*4u*LORA_WAVE_TABLE+LORA_STREAM_SLOTS*(8u+sizeof(lora_run_t)*LORA_STREAM_RUNS))
+/* Before lora_stream_start: another spreading factor, 6 or 7, with this many preamble up-chirps and `extra` ones between
+ * the down-chirps and the payload. */
+void lora_wave_spread(unsigned sf,unsigned preamble,unsigned extra);
 bool lora_stream_start(void *memory,uint32_t offset_hz,uint32_t period);
 /* Sets slot `slot`; count 0 is silence. Not for a slot that may be playing. */
 bool lora_stream_put(uint32_t slot,const uint8_t *symbols,unsigned count);
