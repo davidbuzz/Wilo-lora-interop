@@ -9,7 +9,8 @@ typedef struct {                /* 256 us at 1 MS/s, the channel at 0 Hz */
 typedef struct {
     uint32_t blocks, late, lost, behind;        /* receiving: see chip.c */
     uint32_t frames, pieces, tx_late, tx_worst; /* sending: pieces named late, the latest in CPU cycles */
-    uint32_t hops, hop_worst, hop_errors;       /* retunes on time by hop_t; the longest in us */
+    uint32_t hops, hop_worst, hop_errors;       /* retunes on time by hop_t or plan_t; the longest in us */
+    uint32_t missed;                            /* slots without a plan, or too late to send */
 } health_t;
 typedef struct {                /* one retune to come. Samples count as 1 us: number * 256 + place */
     uint32_t at;
@@ -17,3 +18,15 @@ typedef struct {                /* one retune to come. Samples count as 1 us: nu
     uint32_t check;             /* at ^ half_mhz ^ HOP_CHECK, as it is read while the Pico writes */
 } hop_t;
 enum { HOP_CHECK = 0x5a3c9617 };
+
+/* Sending by a plan, in slots of 6666 us (test 9). The Pico writes the pieces of a slot, then its plan. */
+enum { PLAN_SLOTS = 4, PLAN_US = 6666, PLAN_PIECES = 5872, PLAN_COUNT = 5869, PLAN_CHECK = 0x3c965a17 };
+typedef struct {
+    uint32_t slot;
+    uint16_t mhz;               /* carrier */
+    uint8_t send, led;
+    uint32_t check;             /* plan_check(), as it is read while the Pico writes */
+} plan_t;
+static inline uint32_t plan_check(const plan_t *p) {
+    return p->slot ^ (uint32_t)p->mhz << 16 ^ p->send << 8 ^ p->led ^ PLAN_CHECK;
+}

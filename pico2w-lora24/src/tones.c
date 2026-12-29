@@ -4,13 +4,13 @@
 
 static uint8_t start_of[TONES][PHASES];
 /* Turns per sample * 2^32 of tone k. The tones are the middles of 32 equal parts of the channel. */
-static uint32_t tone_step(unsigned k, unsigned offset) {
-    /* MHz = offset/2 + 0.8125*(2k-31)/64, over 40 */
-    int64_t num = (int64_t)offset * 64 * 10000 + (int64_t)8125 * 2 * (2 * (int)k - 31);
-    return (uint32_t)((num << 32) / ((int64_t)2 * 64 * 10000 * 40));
+static uint32_t tone_step(unsigned k, int offset) {
+    /* MHz = offset/10 + 0.8125*(2k-31)/64, over 40 */
+    int64_t num = (int64_t)offset * 64 * 1000 + (int64_t)8125 * (2 * (int)k - 31);
+    return (uint32_t)(num * (1ll << 32) / ((int64_t)64 * 10000 * 40));
 }
 
-void tones_make(uint32_t *words, unsigned offset, int amplitude) {
+void tones_make(uint32_t *words, int offset, int amplitude) {
     static int16_t wave[1024];
     for (int i = 0; i < 1024; i++)
         wave[i] = lroundf(amplitude * cosf(i * 6.28318531f / 1024));
@@ -40,14 +40,17 @@ static uint32_t chirp(uint32_t x) {
     return ((x * x) << 16) - (x << 27);
 }
 
-unsigned tones_pieces(uint16_t *to, unsigned most, const frame_t *f) {
-    enum { HEAD = AIR_PREAMBLE + 2 };
-    const unsigned offset = tones_offset(f->air.half_mhz);
+enum { HEAD = AIR_PREAMBLE + 2 };
+_Static_assert(TONES_HEAD * AIR_US == (HEAD + 2) * AIR_SYMBOL + AIR_SYMBOL / 4, "the head ends with a piece");
+
+static unsigned make(uint16_t *to, unsigned most, const frame_t *f, int offset, unsigned n) {
     const int64_t edge = 1744830464; /* 0.40625 turns in a microsecond: the edge of the channel */
     const uint32_t end = (HEAD + f->count) * AIR_SYMBOL + 9 * AIR_SYMBOL / 4;
-    unsigned n = 0;
-    uint32_t before = 0;
-    for (uint32_t t = 0, k = 0, from = 0; t < end; n++) {
+    uint32_t before = 0;        /* also after the head: every symbol ends at phase 0 */
+    /* turns of the offset in half a microsecond, and in a whole one; 2^32 = a turn */
+    const uint32_t step = (uint32_t)((int64_t)offset * (1ll << 32) / 10);
+    uint32_t shift = (uint32_t)((int64_t)offset * (1ll << 32) / 20) + n * step;
+    for (uint32_t t = n * AIR_US, k = n ? HEAD + 3 : 0, from = t; t < end; n++) {
         if (n >= most)
             return 0;
         t += AIR_US;
@@ -69,11 +72,20 @@ unsigned tones_pieces(uint16_t *to, unsigned most, const frame_t *f) {
         int32_t turned = phase - before;
         int tone = (int)((turned + edge) * TONES / (2 * edge));
         tone = tone < 0 ? 0 : tone >= TONES ? TONES - 1 : tone;
-        uint32_t middle = before + (uint32_t)(turned / 2) + (offset * (2 * n + 1) << 30);
+        uint32_t middle = before + (uint32_t)(turned / 2) + shift;
+        shift += step;
         unsigned p = (middle + 0x80000000u / PHASES) / (0x80000000u / (PHASES / 2)) % PHASES;
         /* The two copies in turn: a piece with the last word of the one before would be cut there */
         to[n] = (tone * 2 + (n & 1)) * TONE_WORDS + start_of[tone][p];
         before = phase;
     }
     return n;
+}
+
+unsigned tones_pieces(uint16_t *to, unsigned most, const frame_t *f, int offset) {
+    return make(to, most, f, offset, 0);
+}
+
+unsigned tones_pieces_after(uint16_t *to, unsigned most, const frame_t *f, int offset) {
+    return make(to, most, f, offset, TONES_HEAD);
 }

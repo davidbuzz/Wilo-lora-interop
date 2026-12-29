@@ -203,6 +203,10 @@ static void elrs_hop_poll(void){
     portENTER_CRITICAL(&elrs_lock);bool lost=elrs_link_check(&elrs_link,now);portEXIT_CRITICAL(&elrs_lock);
     if(lost && !elrs.fly)reply("ELRSLOST\n");
     unsigned step=(unsigned)(now/ELRS_LED_STEP_US%5); /* the last two steps are the pause */
+#if CONFIG_ESP_SDR_BOOT_FOLLOW /* the colours of etx_colour(), so that both boards' LEDs agree */
+    int64_t since=now-elrs_link.end;
+    step=elrs_place(&elrs_link,elrs_link.count+(uint32_t)(since>0?(since+(int)elrs_link.period-1)/(int)elrs_link.period:0))/16u%3u;
+#endif
     bool heard=elrs_link.state==ELRS_TRACK && now-elrs_link.good<300000;
     elrs_led(heard && step<3?step+1:!heard && elrs.fly && !step); /* bound, no radio: red blink */
     if(elrs.fly)return;

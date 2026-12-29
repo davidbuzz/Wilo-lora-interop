@@ -61,6 +61,15 @@ menu "ESP-SDR transport"
             lora_hop follows it. Any line on the serial port ends it until the
             next start. The LED cycles red, green, blue.
 
+    config ESP_SDR_BOOT_FOLLOW
+        bool "Start following the Pico 2 W's hopping sender of test 9"
+        depends on IDF_TARGET_ESP32S3 && !ESP_SDR_BOOT_LISTEN && !ESP_SDR_BOOT_HOP
+        default n
+        help
+            The ExpressLRS receiver, bound to the test sender's made-up ID and
+            without an output pin. A saved binding is kept, but not used. The
+            LED cycles red, green, blue in step with the sender's.
+
     config ESP_SDR_TX_LED_GPIO
         int "Addressable RGB LED shown red while transmitting (-1 = none)"
         depends on IDF_TARGET_ESP32S3

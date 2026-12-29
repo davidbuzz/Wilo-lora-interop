@@ -9,7 +9,7 @@ def lib(name, files, inc, *defs):
     out = tmp / name
     subprocess.run(["gcc", "-O2", "-Wall", "-shared", "-fPIC", *defs, *[f"-I{i}" for i in inc], *map(str, files), "-lm", "-o", str(out)], check=True)
     return ctypes.CDLL(str(out))
-pico = lib("pico.so", [here/"host.c", src/"tones.c", src/"lora_in.c", src/"lora_codec.c"], [src])
+pico = lib("pico.so", [here/"host.c", src/"tones.c", src/"lora_in.c", src/"lora_codec.c"], [src, s3], "-Wno-unused-function")
 esp = lib("s3.so", [here/"s3.c", s3/"lora_wave.c", s3/"lora_rx.c", s3/"lora_codec.c"], [s3], "-DLORA_HOST_TEST", "-Wno-unused-function")
 rng = np.random.default_rng(5); FS = 40e6; fails = 0
 def ptr(a): return a.ctypes.data_as(ctypes.c_void_p)
@@ -54,6 +54,13 @@ for inv in 0, 1:
         n, t, i = pico_rx(chip(channel(x, c, lo), half), inv); check(f"pico -> pico iq={inv} {half/2} MHz", n == 1 and t == msg, f"quality {i[1]}")
     x, c = s3_tx(msg, inv); n, t, i = pico_rx(chip(channel(x, c, .5e6), 4879), inv); check(f"S3 -> pico iq={inv}", n == 1 and t == msg, f"quality {i[1]}")
     x, c = pico_tx(msg, 4879, inv); n, t = s3_rx(channel(x, c, .5e6), inv); check(f"pico -> S3 iq={inv}", n == 1 and t == msg)
+heads = {0: set(), 1: set()}
+for k in range(10):
+    p = bytes(rng.integers(0, 256, 8, dtype=np.uint8)); iq = np.zeros(2*40*5900, np.int16); h = np.zeros(2560, np.uint16); inv = k & 1
+    n = pico.host_elrs_tx(p, inv, ptr(iq), ptr(h)); heads[inv].add(h.tobytes()); y = iq[:80*n].astype(float); y = (y[::2]+1j*y[1::2])/950
+    o = chip(channel(y, -2.6e6, .5e6), 4879); out = np.zeros(8, np.uint8); info = np.zeros(2, np.int32)
+    good = pico.host_elrs_rx(ptr(o), len(o)//2, inv, ptr(out), ptr(info)); check(f"ExpressLRS packet iq={inv}", n == 5869 and good == 1 and bytes(out) == p, f"quality {info[1]}, offset {info[0]} Hz")
+check("ExpressLRS preamble is the same in every packet", all(len(v) == 1 for v in heads.values()))
 x, _ = pico_tx(msg, 4879, 1); check("wrong iq hears nothing", pico_rx(chip(channel(x, 3.5e6, .5e6), 4879), 0)[0] == 0)
 for cr in 2, 3, 4:
     x, c = pico_tx(msg, 4879, 1, cr); n, t, i = pico_rx(chip(channel(x, c, .5e6), 4879), 1); check(f"CR 4/{4+cr}", n == 1 and t == msg)

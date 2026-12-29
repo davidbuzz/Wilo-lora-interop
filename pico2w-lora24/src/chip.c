@@ -6,6 +6,7 @@
  * is from cyw43-fun's sdr example (MIT, see LICENSE.cyw43-fun), changed for channels on a half MHz.
  * Sending: the same memory holds tones, and the CPU names the next 1 us piece of them, see tones.h.
  * The way of joining pieces is from cyw43-fun's modules/ieee802154. */
+#include <stddef.h>
 #include "cyw_radio.h"
 #include "block.h"
 #include "tones.h"
@@ -33,7 +34,7 @@ CYW_CALL(void, led, bool on) {
 CYW_QUEUE(block_t, blocks, 48);
 CYW_SHARED(hop_t, hop);
 static uint32_t at, number, part, hopped;
-static bool on, going, half;
+static bool on, going, half, planned;
 
 #define NEXT()                                                                                     \
     do {                                                                                           \
@@ -97,7 +98,7 @@ __attribute__((noinline)) static void down_half(uint32_t from, uint8_t *to) {
 }
 
 CYW_CALL(int, listen, uint32_t half_mhz, uint32_t gain) {
-    on = going = false;
+    on = going = planned = false;
     half = half_mhz & 1;
     int e = cyw_radio_tune(half ? half_mhz / 2 : half_mhz / 2 - 1);
     if (e < 0)
@@ -155,7 +156,11 @@ static void hop_check(void) {
     }
 }
 
+static void plan_slot(void);
+
 void cyw_loop(void) {
+    if (planned)
+        plan_slot();
     if (!on)
         return;
     if (!going) {               /* from the newest sample on, and at an even place for down_half() */
@@ -185,51 +190,125 @@ void cyw_loop(void) {
 /* ---- sending ---------------------------------------------------------------------------------- */
 static uint32_t words[8192];
 static uint16_t piece[MAX_PIECES + 1];
+static int made;                /* the offset the tones in `words` are for */
 
-/* Sends one frame. Returns the microseconds on air, or an error below 0. After it, listen() again. */
-CYW_CALL(int, send, const frame_t *f) {
-    static unsigned made;
-    on = false;
-    if (f->count > AIR_MAX_SYMBOLS)
-        return CYW_E_BAND;
-    unsigned offset = tones_offset(f->air.half_mhz), n = tones_pieces(piece, MAX_PIECES, f);
-    if (!n)
-        return CYW_E_BAND;
-    if (made != offset)
-        tones_make(words, offset, CYW_RADIO_FULL), made = offset;
-    piece[n] = piece[n - 1] ^ TONE_WORDS;       /* the other copy of the last tone, cut short below */
-    int e = cyw_radio_tune((f->air.half_mhz - offset) / 2);
-    if (e < 0)
-        return e;
-    cyw_pin_out(CYW_LED, true);         /* main.c switches it off */
-    cyw_radio_power(f->air.dbm);
-    cyw_radio_play_load(0, 8192, words);
+/* Plays n pieces; p[n] is a last one, cut short. start: the CPU cycle of the first sample, or NULL for
+ * now. Returns CYW_OK, or an error if nothing was sent. */
+static int play(const uint16_t *p, uint32_t n, const uint32_t *start) {
     uint32_t was = cyw_lock(), late = 0, worst = 0;
-    e = cyw_radio_play_on(piece[0], piece[0] + PIECE - 1);
+    int e = cyw_radio_play_on(p[0], p[0] + PIECE - 1);
     if (e == CYW_OK) {
-        cyw_wait_us(20);                        /* the amplifier settles */
-        uint32_t t = cyw_cycles() + US / 4;
-        cyw_radio_play_start();
-        for (uint32_t i = 0; i < n; i++, t += US) {     /* a quarter into piece i: what follows it */
-            uint32_t last = piece[i] + PIECE - 1, next = piece[i + 1];
-            int32_t d = cyw_cycles() - t;
-            if (d > (int32_t)worst)
-                worst = d;
-            if (d > US / 2)
-                late++;
-            while (d < 0)
-                d = cyw_cycles() - t;
-            cyw_radio_play_next(last, next);
-        }
-        while ((int32_t)(cyw_cycles() - (t - US / 4)) < 0) {
+        uint32_t t = start ? *start : cyw_cycles() + 20 * US;   /* the amplifier settles */
+        if ((int32_t)(cyw_cycles() - t) > 0)
+            e = CYW_E_BUSY;
+        else {
+            while ((int32_t)(cyw_cycles() - t) < 0) {
+            }
+            t += US / 4;
+            cyw_radio_play_start();
+            for (uint32_t i = 0; i < n; i++, t += US) { /* a quarter into piece i: what follows it */
+                uint32_t last = p[i] + PIECE - 1, next = p[i + 1];
+                int32_t d = cyw_cycles() - t;
+                if (d > (int32_t)worst)
+                    worst = d;
+                if (d > US / 2)
+                    late++;
+                while (d < 0)
+                    d = cyw_cycles() - t;
+                cyw_radio_play_next(last, next);
+            }
+            while ((int32_t)(cyw_cycles() - (t - US / 4)) < 0) {
+            }
         }
         cyw_radio_play_off();
     }
     cyw_unlock(was);
+    if (e != CYW_OK)
+        return e;
     health.frames++;
     health.pieces += n;
     health.tx_late += late;
     if (worst > health.tx_worst)
         health.tx_worst = worst;
+    return CYW_OK;
+}
+
+static void tones_load(int offset) {
+    if (made != offset)
+        tones_make(words, offset, CYW_RADIO_FULL), made = offset;
+    cyw_radio_play_load(0, 8192, words);
+}
+
+/* Sends one frame. Returns the microseconds on air, or an error below 0. After it, listen() again. */
+CYW_CALL(int, send, const frame_t *f) {
+    on = planned = false;
+    if (f->count > AIR_MAX_SYMBOLS)
+        return CYW_E_BAND;
+    int offset = tones_offset(f->air.half_mhz);
+    if (made != offset)         /* the table of starts comes with them */
+        tones_make(words, offset, CYW_RADIO_FULL), made = offset;
+    unsigned n = tones_pieces(piece, MAX_PIECES, f, offset);
+    if (!n)
+        return CYW_E_BAND;
+    piece[n] = piece[n - 1] ^ TONE_WORDS;       /* the other copy of the last tone, cut short */
+    int e = cyw_radio_tune((5 * f->air.half_mhz - offset) / 10);
+    if (e < 0)
+        return e;
+    cyw_pin_out(CYW_LED, true);         /* main.c switches it off */
+    cyw_radio_power(f->air.dbm);
+    tones_load(offset);
+    e = play(piece, n, NULL);
     return e == CYW_OK ? (int)n : e;
+}
+
+/* ---- sending by a plan ------------------------------------------------------------------------ */
+CYW_SHARED(uint16_t, pieces[PLAN_SLOTS * PLAN_PIECES]);
+CYW_SHARED(plan_t, plan[PLAN_SLOTS]);
+CYW_SHARED(uint32_t, playing) = ~0u;    /* the slot in work */
+static uint32_t slot_start, planned_mhz;
+static int planned_dbm;
+
+CYW_CALL(int, plan_start, int dbm) {
+    on = false;
+    cyw_radio_capture_stop();
+    tones_load(TONES_ELRS);
+    planned_dbm = dbm, planned_mhz = 0, playing = ~0u;
+    slot_start = cyw_cycles() + 50000 * US;     /* the Pico fills the first slots */
+    planned = true;
+    return CYW_OK;
+}
+
+static void plan_slot(void) {
+    uint32_t s = playing + 1, start = slot_start;
+    plan_t p;
+    bool good;
+    do {
+        p = plan[s % PLAN_SLOTS];
+        good = p.slot == s && p.check == plan_check(&p);
+    } while (!good && (int32_t)(cyw_cycles() - (start - 250 * US)) < 0);
+    playing = s;
+    slot_start = start + PLAN_US * US;
+    if (!good) {
+        health.missed++;
+        return;
+    }
+    if (p.send) {
+        if (p.mhz != planned_mhz) {
+            uint32_t t = cyw_cycles();
+            planned_mhz = p.mhz;
+            if (cyw_radio_tune(p.mhz) < 0)
+                health.hop_errors++, planned_mhz = 0;
+            t = (cyw_cycles() - t) / US;
+            health.hops++;
+            if (t > health.hop_worst)
+                health.hop_worst = t;
+        }
+        cyw_radio_power(planned_dbm);
+        while ((int32_t)(cyw_cycles() - (start - 45 * US)) < 0) {
+        }
+        uint16_t *q = pieces + s % PLAN_SLOTS * PLAN_PIECES;
+        if (play(q, PLAN_COUNT, &start) != CYW_OK)
+            health.missed++;
+    }
+    cyw_pin_out(CYW_LED, p.led);
 }

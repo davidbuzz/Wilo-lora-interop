@@ -31,6 +31,14 @@ static void boot_listen_start(void){
     burst_serial_use(BURST_SERIAL_UART);
     tx_backoff=80;elrs_transmit(0,0x3985579du,80);tx_backoff=backoff;
 }
+#elif CONFIG_ESP_SDR_BOOT_FOLLOW
+/* CONFIG_ESP_SDR_BOOT_FOLLOW: from power-on the board follows the Pico 2 W's test sender lora_hop_tx and
+ * reports on the UART bridge. Bound to it in RAM only: the saved binding stays, and is not used. */
+static void boot_listen_start(void){
+    burst_serial_use(BURST_SERIAL_UART);
+    memcpy(elrs_saved.uid,"\x39\x85\x57\x9d",4);elrs_saved.invert=1;elrs_saved.output=0;elrs_saved.bound=1;
+    elrs_show_until=INT64_MAX;
+}
 #else
 static void boot_listen_start(void){}
 #endif
