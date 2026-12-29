@@ -231,6 +231,7 @@ static void modem_dac_pulse(unsigned clock,unsigned mode,unsigned hold_ms,unsign
 #include "bb_capture.h"
 #include "elrs_rx.h"
 #include "elrs_fly.h"
+#include "elrs_tx.h"
 static bool modem_listen(void){
     prepare_rx();s_loaded_words=0;
     if(modem_lora){
@@ -329,6 +330,8 @@ static bool modem_command(char *line) {
         if(modem_idle()){elrs_cores=n;reply("OK\n");}
     }else if(sscanf(line,"ELRSBANKS %u %c",&n,&extra)==1 && (n==2 || n==3)){
         if(modem_idle())reply(modem_ring_banks(n)?"OK\n":"ERR elrs_banks\n");
+    }else if(sscanf(line,"ELRSTX %u %x %u %c",&n,&units,&rate,&extra)==3 && n>=1 && n<=ELRS_TX_SECONDS && rate<=ELRS_CHANNELS){
+        elrs_transmit(n,units,rate);
     }else if(!strncmp(line,"ELRS",4) && elrs_fly_command(line)){
     }else if(sscanf(line,"ELRSSET %u %u %c",&n,&units,&extra)==2 && n<=2 && units<=3000){
         elrs_method=n;elrs_guard=units;reply("OK\n");

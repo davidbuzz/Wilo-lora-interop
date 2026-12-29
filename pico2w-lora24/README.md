@@ -26,6 +26,8 @@ Open the USB serial port with any terminal program; the baud rate does not matte
 
 - **Any text**, then Enter: sends it (2 to 255 bytes).
 - **Received frames** are printed as `RX "text" bytes=.. cr=.. crc=ok ..`. Frames with a bad CRC are only counted.
+- `/elrs 41` prints ExpressLRS 150 Hz packets heard on channel 41 (0 to 79); `/elrs -1` returns to LoRa. Used in
+  [Test 6](../docs/test-6/README.md).
 - `/help` lists the commands, `/status` shows settings and counters.
 
 At the start: 2439.5 MHz, sync word 0x12, **inverted IQ**, CR 4/5, CRC on, -4 dBm. These match the S3's `CHAT` as it

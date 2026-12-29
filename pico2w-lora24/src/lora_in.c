@@ -41,6 +41,7 @@ static uint8_t reversed[N];
 static int16_t taps[PHASES][TAPS];
 static bool ready;
 in_stats_t in_stats;
+int in_place;
 
 static struct {
     uint32_t ring[N];
@@ -168,7 +169,22 @@ static void HOT(search)(void) {
     rx.next_fft = rx.end + N;
 }
 
+static unsigned fixed_symbols;
+static int32_t fixed_offset;
+
+void in_fixed(unsigned symbols, int32_t offset) {
+    fixed_symbols = symbols, fixed_offset = offset;
+}
+
 static void finish(void) {
+    if (fixed_symbols) {
+        in_stats.packets++;
+        lora7_header_t h = {.length = rx.count};
+        in_info_t info = {rx.quality_sum / rx.count, in_stats.cfo};
+        rx.emit(rx.symbols, &h, &info);
+        search();
+        return;
+    }
     if (lora7_decode(rx.symbols, rx.count, rx.payload, sizeof rx.payload, &rx.header)) {
         in_stats.packets++;
         in_info_t info = {rx.quality_sum / rx.count, in_stats.cfo};
@@ -194,7 +210,9 @@ static void HOT(payload_symbol)(void) {
     rx.quality_sum += quality;
     rx.symbols[rx.count++] = (bin - (unsigned)whole) & MASK;
     rx.next_fft = rx.end + N;
-    if (rx.count == 8) {
+    if (fixed_symbols)
+        rx.expected = fixed_symbols;
+    else if (rx.count == 8) {
         for (unsigned j = 0; j < 8; j++)        /* the header uses every fourth bin only */
             rx.symbols[j] = (((rx.symbols[j] + 1) & MASK) / 4 * 4 + 1) & MASK;
         if (!lora7_header(rx.symbols, 8, &rx.header)) {
@@ -270,7 +288,7 @@ static void HOT(tick)(void) {
     rx.need += ((later - whole * 256) * NEED) >> 8;
     rx.offset = cfo;
     /* One crystal makes the carrier and the symbol rate, so the offset also tells the clock error */
-    rx.drift = (int64_t)in_stats.cfo * (N * NEED) * 65536 / 2440000000ll;
+    rx.drift = (int64_t)(in_stats.cfo - fixed_offset) * (N * NEED) * 65536 / 2440000000ll;
     rx.drifted = 0;
     rx.next_fft = rx.sync2_start + (unsigned)whole + 13 * N / 4 + N;
     rx.quality_sum = 0;
@@ -292,6 +310,7 @@ void in_start(in_packet_fn emit, uint8_t sync, bool invert) {
     rx.emit = emit;
     rx.sync1 = (sync >> 4) * 8, rx.sync2 = (sync & 15) * 8;
     rx.invert = invert;
+    in_fixed(0, 0);
     in_gap();
 }
 
@@ -325,6 +344,7 @@ void HOT(in_samples)(const uint8_t *iq, unsigned count) {
             part += PER_CHIP;
             if (++rx.end == rx.next_fft) {
                 rx.need = 0;
+                in_place = at + TAPS / 2 - HELD;
                 tick();
                 part += rx.need * (PER_CHIP / NEED);
             }

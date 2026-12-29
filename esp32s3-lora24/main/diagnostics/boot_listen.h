@@ -21,5 +21,17 @@ static void boot_listen_start(void){
 #else
 static void boot_listen_heard(void){}
 static void boot_listen_poll(void){}
+#if CONFIG_ESP_SDR_BOOT_HOP
+/* CONFIG_ESP_SDR_BOOT_HOP: from power-on the board is test 6's hopping ExpressLRS sender, at the
+ * lowest power, throttle down, disarmed. Made-up binding phrase "buzz-bench-test-6". The Pico 2 W
+ * firmware lora_hop follows it. */
+static void elrs_transmit(unsigned seconds,uint32_t id,unsigned channel);
+static void boot_listen_start(void){
+    const unsigned backoff=tx_backoff;
+    burst_serial_use(BURST_SERIAL_UART);
+    tx_backoff=80;elrs_transmit(0,0x3985579du,80);tx_backoff=backoff;
+}
+#else
 static void boot_listen_start(void){}
+#endif
 #endif

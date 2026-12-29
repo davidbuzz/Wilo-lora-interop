@@ -14,6 +14,10 @@ typedef struct {
 typedef void (*in_packet_fn)(const uint8_t *data, const lora7_header_t *, const in_info_t *);
 /* SF7 receiver for 1 MS/s, 8 bits I, 8 bits Q (127.5 = 0), the channel at 0 Hz. */
 void in_start(in_packet_fn, uint8_t sync, bool invert);
+/* After in_start(): frames without a header, this many symbols. They go to the callback as they
+ * are, the count in h->length. offset: how much of the CFO is known tuning, Hz. 0 = normal frames. */
+void in_fixed(unsigned symbols, int32_t offset);
 void in_gap(void);              /* samples are missing: look for a preamble again */
 void in_samples(const uint8_t *iq, unsigned count);
 extern in_stats_t in_stats;
+extern int in_place;            /* in the callback: where in this in_samples() the frame ended */

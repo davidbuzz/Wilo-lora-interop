@@ -51,6 +51,16 @@ menu "ESP-SDR transport"
             green for every good frame. A saved ELRS binding is kept, but unused
             until /exit.
 
+    config ESP_SDR_BOOT_HOP
+        bool "Start as the hopping ExpressLRS sender of test 6 (on air all the time)"
+        depends on IDF_TARGET_ESP32S3 && !ESP_SDR_BOOT_LISTEN
+        default n
+        help
+            150 packets a second over 80 channels at the lowest power, throttle
+            down, disarmed, with a made-up binding ID. The Pico 2 W firmware
+            lora_hop follows it. Any line on the serial port ends it until the
+            next start. The LED cycles red, green, blue.
+
     config ESP_SDR_TX_LED_GPIO
         int "Addressable RGB LED shown red while transmitting (-1 = none)"
         depends on IDF_TARGET_ESP32S3

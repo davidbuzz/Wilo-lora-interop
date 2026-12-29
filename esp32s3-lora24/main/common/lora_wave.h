@@ -15,3 +15,13 @@ uint32_t lora_wave_build(void *memory,const uint8_t *symbols,unsigned count);
 void lora_wave_schedule(unsigned repeats,uint32_t gap);
 /* Render samples [offset, offset+words). Both must be multiples of 8. */
 void lora_wave_render(uint32_t *dst,uint32_t offset,uint32_t words);
+/* An endless signal with a frame in each slot of `period` samples, a multiple of 8.
+ * memory: 16-byte aligned, LORA_STREAM_BYTES. offset_hz: centre above the LO. */
+#define LORA_STREAM_SLOTS 8u
+#define LORA_STREAM_RUNS 84u        /* 12 + 2 + 3 and 32 symbols, two runs each */
+#define LORA_STREAM_BYTES (2u*4u*LORA_WAVE_TABLE+LORA_STREAM_SLOTS*(8u+sizeof(lora_run_t)*LORA_STREAM_RUNS))
+bool lora_stream_start(void *memory,uint32_t offset_hz,uint32_t period);
+/* Sets slot `slot`; count 0 is silence. Not for a slot that may be playing. */
+bool lora_stream_put(uint32_t slot,const uint8_t *symbols,unsigned count);
+void lora_stream_render(uint32_t *dst,uint32_t slot,uint32_t at,uint32_t words);
+uint32_t lora_stream_missed(void);  /* slots that were not set in time */

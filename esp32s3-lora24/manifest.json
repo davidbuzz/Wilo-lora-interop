@@ -27,7 +27,7 @@
     "licenses/WPA-Supplicant.txt": "a87ac4e333d0f120408a9d814e40c3672cd27f365af89b4f2f6631f7a9338953",
     "licenses/lwIP.txt": "ef4aac92e05e87cd1cdc140870ed52206ba03d4a7fe46c1e11d7ffa6c87d252b",
     "main/CMakeLists.txt": "62cf0606bde33e4d3bd049809bff9524ee7a6645b5ac94f3b49ed0907ad77f74",
-    "main/Kconfig.projbuild": "919ca06ba04088b3d83171ad8a5c58957dbae9df14908904ee5dafd0d2ac675d",
+    "main/Kconfig.projbuild": "074fbf78f0882a9bfa8d11c8373a73ee54f880edaeffe87f6d27d1782cd6154f",
     "main/common/burst_gain.h": "55c7adc9970c8fcac018bcb8158744221f8a4e36c305e59891c3f2667018f003",
     "main/common/burst_limits.h": "d35db0d5636630cf1140fe712fc3fdc22adf28273b2b6d16ea41654530398c2b",
     "main/common/burst_serial.c": "5eab6f84361f55ed9a5531f363f1856cc00c6701804b9d51b4660a5d02934564",
@@ -41,8 +41,8 @@
     "main/common/lora_phy.h": "57d8dd3325ea74bb686f97be59f6a9ebb6da38529a5ec170102de940822efc07",
     "main/common/lora_rx.c": "22059b38f8244e497116501e2583478ec9b8117fc06d8c5ffc9b7ef33633ee1f",
     "main/common/lora_rx.h": "58bd34a08124bd4ff1fa187661f06c8678989cd5d4f248c5c5c2f5d8bb71cf5d",
-    "main/common/lora_wave.c": "3222d2a6c3b2011a6a5a256485ff5b5380b6e19a2dd3674b1c817c8328bac31a",
-    "main/common/lora_wave.h": "83f8327e4c86e636d132f0cf10123742985c9af16f62c03b6a7f3644ec40d61c",
+    "main/common/lora_wave.c": "c511428fc144d7c33119b5a3bc6452e535e713f89f91ae32bac65ab884d2e827",
+    "main/common/lora_wave.h": "43d1f3170b6a82c2e703ca23da4aad33b18b6e56e55337656ebec370734ae3d2",
     "main/common/modem_dsp.c": "9f6a7406e91c18ee063b06d1c52c468a038b709ee584526686f75d5b57ffa896",
     "main/common/modem_dsp.h": "9feeb3160da0ecabbeb74c3ad4f9cdc485bcf4de0fd942a54aebc6257e2dfba5",
     "main/common/modem_ring.c": "8d03dcbd1921952d3ca41ab304e148e4a9328d0ca6ef91422680c43c51be6079",
@@ -56,7 +56,7 @@
     "main/diagnostics/elrs_rx.h": "c5a37e7ccc8f26d5715f2a28df9b1fb93a9dec4e0585baa97e2a8f1e2def3087",
     "main/diagnostics/filter_probe.h": "c4e843c7b65c7fb58d0074945891759dc7e5a7135e789577fdf1f92ea794f4d4",
     "main/diagnostics/lora_tx.h": "66651abc2576f799f8354222ee2baf3c609e683397a5b78d9547a4a0da9d3b4a",
-    "main/diagnostics/modem_commands.h": "ac083a08566ee1027cf3390354194d0943f731e95529e13bdf3639d443e90e78",
+    "main/diagnostics/modem_commands.h": "86509f481a8ba1e57320da3e3654bb0161e9d2f853693a7d8421a39592c7894e",
     "main/diagnostics/terminal_chat.h": "29193710f96e224e0a7de275a52e1772eb66a988b8445e1ddc99e521e159dc1c",
     "main/diagnostics/tx_led.h": "c48bc85b3d9c7a7c4743789401aaceb339939530dd1bfc82e454a7376677a195",
     "main/diagnostics/tx_probe.h": "6307252be40945eee14d6ea3a62822da8bf1fd49ec0c685393c98369b4109b23",
@@ -88,7 +88,10 @@
     "tests/target/sdkconfig.defaults": "17265c57bdbe4d38d639de4b4885ae6bb7f4ecb5fe4795c752cc78c01190c359",
     "tools/firmware.py": "5cb5f66bcf9a274da17ceeda68d2f2cfe47b4d901ee80ec8ae3220ed6de574ea",
     "tools/requirements.txt": "ec6ac5b6ed21c2bc551299cd53c1f61e84613af6dc6b5e6c118f3358ebeb1c43",
-    "main/diagnostics/boot_listen.h": "d6d410072efecf6d72ea7e70eb1299815372b8d39434c49ee076ccc3c450154b",
-    "build-listen.sh": "b6b43000caa4c3dfe78df0b7bf08bb1209844dc2c4b2455ada9a04abe825d7d3"
+    "main/diagnostics/boot_listen.h": "7ac5e322b42d85d5344f4057cd81bd78b6052fc2c9abd02d3cbf11f6de7eba7e",
+    "build-listen.sh": "3819c4c8f92f1bcd3431a078cc282396dbb8f9f59322db51d5969da7b99cacb6",
+    "main/common/elrs_send.h": "c3a3f95d29364e10e0ab3e90ea02138e34991abdc45ddadfa96320893d15aaf1",
+    "main/diagnostics/elrs_tx.h": "0fc1b193ee22f62bdbe24573581b79a2330cfc2086196902b9b0e9c6248d24ae",
+    "build-hop.sh": "116d94a27ac844a5ef782d699dbcf1b20dc87548b79751d36bc0d35dfcc8b0fc"
   }
 }

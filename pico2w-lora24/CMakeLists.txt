@@ -12,7 +12,7 @@ function(lora name)             # lora(name LORA_RX LORA_TX): one main.c, three 
   add_executable(${name} src/main.c src/lora_in.c src/lora_codec.c)
   target_compile_definitions(${name} PRIVATE ${ARGN})
   target_compile_options(${name} PRIVATE -O3 -Wall)
-  target_include_directories(${name} PRIVATE src)
+  target_include_directories(${name} PRIVATE src ../esp32s3-lora24/main/common)
   target_link_libraries(${name} cyw_host radio pico_multicore pico_bootrom)
   pico_enable_stdio_usb(${name} 1)
   pico_enable_stdio_uart(${name} 0)

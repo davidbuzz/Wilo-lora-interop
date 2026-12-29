@@ -16,6 +16,9 @@
 #include "block.h"
 #include "lora_codec.h"
 #include "lora_in.h"
+#ifdef LORA_RX
+#include "elrs_codec.h"           /* from ../../esp32s3-lora24/main/common */
+#endif
 #include "radio.h"              /* made from chip.c */
 
 #if defined LORA_RX && defined LORA_TX
@@ -64,12 +67,14 @@ static void quoted(const uint8_t *p, unsigned n) {
 
 /* ---- receiving -------------------------------------------------------------------------------- */
 #ifdef LORA_RX
-enum { IN = 64, HEARD = 8 };
+enum { IN = 64, HEARD = 16 };
 typedef struct {
     uint8_t data[255], length, cr, corrected;
     bool crc;
     in_info_t info;
     float level;
+    uint32_t at;
+    int channel;
 } heard_t;
 static block_t in[IN];
 static heard_t heard[HEARD];
@@ -77,6 +82,8 @@ static volatile uint32_t in_w, in_r, heard_w, heard_r, unread;
 static volatile bool again;     /* the settings are new: core 1 starts over */
 static volatile uint32_t level; /* mean power of the samples, slowly falling; full scale is 65025 */
 static bool listening = true;
+static int elrs_channel = -1;   /* 0 to 79: ExpressLRS 150 Hz packets on 2400.4 + n MHz */
+static uint32_t in_us;          /* time of the block in work, 1 MS/s, from its number */
 
 static void on_packet(const uint8_t *data, const lora7_header_t *h, const in_info_t *info) {
     if (heard_w - heard_r == HEARD) {
@@ -86,7 +93,8 @@ static void on_packet(const uint8_t *data, const lora7_header_t *h, const in_inf
     heard_t *t = &heard[heard_w % HEARD];
     memcpy(t->data, data, h->length);
     t->length = h->length, t->cr = h->cr, t->crc = h->crc, t->corrected = h->corrected;
-    t->info = *info, t->level = level;
+    t->info = *info, t->level = level, t->at = in_us + in_place;
+    t->channel = elrs_channel;
     __dmb();
     heard_w++;
 }
@@ -97,6 +105,8 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
     while (true) {
         if (again) {
             in_start(on_packet, air.sync, air.invert);
+            if (elrs_channel >= 0)
+                in_fixed(elrs_symbols(8), -100000);
             __dmb();
             again = false;
         }
@@ -114,6 +124,7 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
         }
         power /= SAMPLES / 8;
         level = power > level ? power : level - (level >> 5);
+        in_us = b->number * SAMPLES;
         in_samples(b->iq, SAMPLES);
         __dmb();
         in_r++;
@@ -123,7 +134,8 @@ static void __not_in_flash_func(receiver)(void) {       /* core 1 */
 static void listen(void) {
     int result = 0, e;
     if (listening) {
-        e = radio_listen(air.half_mhz, air.gain, &result);
+        /* 100 kHz above an ExpressLRS channel: tuning goes in steps of 0.5 MHz */
+        e = radio_listen(elrs_channel >= 0 ? 4801 + 2 * elrs_channel : air.half_mhz, air.gain, &result);
         listening = ok("listen", e, result);
     } else
         ok("stop", radio_stop(), 0);
@@ -145,6 +157,16 @@ static void print_packets(void) {
         const heard_t *t = &heard[heard_r % HEARD];
         radio_led(true);
         led_until(RX_PULSE);
+        if (elrs_channel >= 0) {
+            uint8_t p[8];
+            unsigned wrong = elrs_decode(t->data, 8, p);
+            printf("ELRS %d %lu %u %u %ld ", t->channel, t->at, wrong, t->info.quality, t->info.cfo);
+            for (int k = 0; k < 8; k++)
+                printf("%02x", p[k]);
+            printf("\n");
+            heard_r++;
+            continue;
+        }
         printf("RX ");
         quoted(t->data, t->length);
         printf(" bytes=%u cr=4/%u crc=%s fixed=%u offset=%ldHz quality=%u level=%.0fdBFS\n", t->length, 4 + t->cr,
@@ -223,6 +245,7 @@ static void help(void) {
 #ifdef LORA_RX
            "  /gain N          0 to 7, 3 dB each\n"
            "  /rx 0|1          stop or start receiving\n"
+           "  /elrs CH         hear ExpressLRS 150 Hz packets on channel 0 to 79, -1 = LoRa again\n"
 #endif
            "  /freq MHZ        middle of the channel, in steps of 0.5\n"
            "  /iq 0|1          1 = inverted\n"
@@ -293,6 +316,10 @@ static void command(char *line) {
         if (!number(arg, 0, 7, &v))
             return;
         air.gain = v;
+    } else if (!strcmp(line, "/elrs")) {
+        if (!number(arg, -1, 79, &v))
+            return;
+        elrs_channel = v;
     } else if (!strcmp(line, "/rx")) {
         if (!number(arg, 0, 1, &v))
             return;

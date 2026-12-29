@@ -52,19 +52,22 @@ static uint32_t table_phase(bool down,uint32_t j){
 static uint32_t round_to(uint64_t num,uint32_t den,uint32_t unit){
     return (uint32_t)((num+(uint64_t)den*unit/2)/((uint64_t)den*unit))*unit;
 }
-uint32_t lora_wave_build(void *memory,const uint8_t *symbols,unsigned count){
+static bool build_tables(void *memory,uint32_t offset){
     const uint32_t num=lora_phy.bw->tx_num,den=lora_phy.bw->tx_den;
     const unsigned size=(num/den+1+16+7)&~7u;
-    if(!count || size>LORA_WAVE_TABLE)return 0;
+    if(size>LORA_WAVE_TABLE)return false;
     const double turn=18446744073709551616.0,bw=lora_phy.bw->bw,fs=LORA_TX_RATE;
-    step.carrier=(uint64_t)(turn*(LORA_CARRIER_OFFSET/fs));
+    step.carrier=(uint64_t)(turn*(offset/fs));
     step.linear=(uint64_t)(turn*(bw/(2*fs)));
     step.square=(uint64_t)(turn*(bw*bw/(2.0*LORA_N*fs*fs)));
     wave.table[0]=memory;wave.table[1]=wave.table[0]+LORA_WAVE_TABLE;
-    wave.runs=(lora_run_t *)(wave.table[1]+LORA_WAVE_TABLE);wave.count=0;
     for(unsigned t=0;t<2;t++)for(unsigned j=0;j<size;j++)wave.table[t][j]=pack(table_phase(t,j),AMPLITUDE);
-
-    uint32_t phase=0;
+    return true;
+}
+/* Fills `runs`; returns their number, the last one silent, or 0 if `most` is too few. */
+static unsigned build_runs(lora_run_t *runs,unsigned most,const uint8_t *symbols,unsigned count){
+    const uint32_t num=lora_phy.bw->tx_num,den=lora_phy.bw->tx_den;
+    uint32_t phase=0;unsigned used=0;
     /* All times below are in 1/(128*den) samples. A chip is num such units. */
     const uint32_t unit=128u*den;
     uint64_t at=0;
@@ -81,48 +84,92 @@ uint32_t lora_wave_build(void *memory,const uint8_t *symbols,unsigned count){
             uint32_t start=round_to(from,unit,8);
             int64_t index=(int64_t)start*unit-(int64_t)from+(part?0:(int64_t)s*num);
             uint32_t j=index<0?0:round_to((uint64_t)index,unit,4);
-            if(wave.count+1>=LORA_WAVE_RUNS)return 0;
-            if(wave.count){
-                const lora_run_t *p=&wave.runs[wave.count-1];
+            if(used+1>=most)return 0;
+            if(used){
+                const lora_run_t *p=&runs[used-1];
                 phase+=table_phase(p->table&1,p->index+start-p->start);
             }
             unsigned table=down!=lora_phy.invert;
             phase-=table_phase(table,j);
-            wave.runs[wave.count++]=(lora_run_t){start,(uint16_t)j,(uint16_t)table,pack(phase,32767)};
+            runs[used++]=(lora_run_t){start,(uint16_t)j,(uint16_t)table,pack(phase,32767)};
         }
         at+=(uint64_t)chips*num;
     }
-    wave.samples=round_to(at,unit,8);
-    wave.runs[wave.count++]=(lora_run_t){wave.samples,0,SILENT,0};
+    runs[used++]=(lora_run_t){round_to(at,unit,8),0,SILENT,0};
+    return used;
+}
+uint32_t lora_wave_build(void *memory,const uint8_t *symbols,unsigned count){
+    if(!count || !build_tables(memory,LORA_CARRIER_OFFSET))return 0;
+    wave.runs=(lora_run_t *)(wave.table[1]+LORA_WAVE_TABLE);
+    wave.count=build_runs(wave.runs,LORA_WAVE_RUNS,symbols,count);
+    if(!wave.count)return 0;
+    wave.samples=wave.runs[wave.count-1].start;
     lora_wave_schedule(1,0);
     return wave.samples;
 }
 void lora_wave_schedule(unsigned repeats,uint32_t gap){
     wave.period=wave.samples+(gap&~7u);wave.end=wave.period*repeats;
 }
-HOT void lora_wave_render(uint32_t *dst,uint32_t offset,uint32_t words){
+HOT static void silence(uint32_t *dst,uint32_t words){
+    for(;words;words-=8,dst+=8)dst[0]=dst[1]=dst[2]=dst[3]=dst[4]=dst[5]=dst[6]=dst[7]=0;
+}
+/* Samples [at, at+left) of one frame. The last run is silent and has no end. */
+HOT static void render_runs(uint32_t *dst,const lora_run_t *runs,unsigned count,uint32_t at,uint32_t left){
     uint32_t rotation[4] __attribute__((aligned(16)));
+    unsigned lo=0,hi=count-1;
+    while(lo<hi){unsigned mid=(lo+hi+1)/2;if(runs[mid].start<=at)lo=mid;else hi=mid-1;}
+    for(const lora_run_t *run=runs+lo;left;run++){
+        uint32_t n=left;
+        if(run->table!=SILENT && n>run[1].start-at)n=run[1].start-at;
+        if(run->table==SILENT)silence(dst,n);
+        else{
+            rotation[0]=rotation[1]=rotation[2]=rotation[3]=run->rotate;
+            lora_rotate_pack(dst,wave.table[run->table]+run->index+(at-run->start),rotation,n/4);
+        }
+        dst+=n;at+=n;left-=n;
+    }
+}
+HOT void lora_wave_render(uint32_t *dst,uint32_t offset,uint32_t words){
     while(words){
         uint32_t left=words;
         if(offset>=wave.end){
-            for(uint32_t k=0;k<left;k++)dst[k]=0;
+            silence(dst,left);
             break;
         }
         uint32_t at=offset%wave.period;
         if(left>wave.period-at)left=wave.period-at;
         offset+=left;words-=left;
-        unsigned lo=0,hi=wave.count-1;
-        while(lo<hi){unsigned mid=(lo+hi+1)/2;if(wave.runs[mid].start<=at)lo=mid;else hi=mid-1;}
-        for(const lora_run_t *run=wave.runs+lo;left;run++){
-            uint32_t n=left;
-            if(run->table!=SILENT && n>run[1].start-at)n=run[1].start-at;
-            if(run->table==SILENT)for(uint32_t k=0;k<n;k++)dst[k]=0;
-            else{
-                rotation[0]=rotation[1]=rotation[2]=rotation[3]=run->rotate;
-                lora_rotate_pack(dst,wave.table[run->table]+run->index+(at-run->start),rotation,n/4);
-            }
-            dst+=n;at+=n;left-=n;
-        }
+        render_runs(dst,wave.runs,wave.count,at,left);
+        dst+=left;
+    }
+    MEMW();
+}
+/* An endless signal: one frame, or silence, in each slot of `period` samples. */
+typedef struct {volatile uint32_t slot;unsigned count;lora_run_t runs[LORA_STREAM_RUNS];} stream_slot_t;
+_Static_assert(LORA_STREAM_BYTES>=8u*LORA_WAVE_TABLE+LORA_STREAM_SLOTS*sizeof(stream_slot_t),"LORA_STREAM_BYTES");
+static struct {uint32_t period;stream_slot_t *ring;volatile uint32_t missed;} stream;
+bool lora_stream_start(void *memory,uint32_t offset_hz,uint32_t period){
+    stream.period=period;stream.missed=0;stream.ring=(stream_slot_t *)((uint32_t *)memory+2u*LORA_WAVE_TABLE);
+    for(unsigned k=0;k<LORA_STREAM_SLOTS;k++)stream.ring[k].slot=UINT32_MAX;
+    return !(period&7u) && build_tables(memory,offset_hz);
+}
+bool lora_stream_put(uint32_t slot,const uint8_t *symbols,unsigned count){
+    unsigned k=slot%LORA_STREAM_SLOTS;
+    stream.ring[k].slot=UINT32_MAX;MEMW();
+    unsigned used=count?build_runs(stream.ring[k].runs,LORA_STREAM_RUNS,symbols,count):0;
+    if(count && (!used || stream.ring[k].runs[used-1].start>stream.period))return false;
+    stream.ring[k].count=used;MEMW();stream.ring[k].slot=slot;return true;
+}
+uint32_t lora_stream_missed(void){return stream.missed;}
+/* Samples from `at` on in slot `slot`; may run into the next slots. */
+HOT void lora_stream_render(uint32_t *dst,uint32_t slot,uint32_t at,uint32_t words){
+    while(words){
+        uint32_t left=stream.period-at;if(left>words)left=words;
+        unsigned k=slot%LORA_STREAM_SLOTS;
+        if(stream.ring[k].slot!=slot){stream.missed++;silence(dst,left);}
+        else if(!stream.ring[k].count)silence(dst,left);
+        else render_runs(dst,stream.ring[k].runs,stream.ring[k].count,at,left);
+        dst+=left;words-=left;at=0;slot++;
     }
     MEMW();
 }

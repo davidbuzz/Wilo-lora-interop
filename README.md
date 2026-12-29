@@ -28,6 +28,7 @@ Notes as of 2026-12-28. Each claim is marked by how it is known:
 - [Test 2](docs/test-2/README.md), 2026-12-28, **pass**: the ESP32-S3 reads ExpressLRS packets from a RadioMaster TX16S MK3, and the classic ESP32 detects them.
 - [Test 3](docs/test-3/README.md), 2026-12-28, **pass**: the ESP32-S3 follows the radio's hops over all 80 channels and receives 99% of its packets.
 - [Test 5](docs/test-5/README.md), 2026-12-29, **pass**: LoRa both ways on a Pico 2 W's own Wi-Fi chip, against the ESP32-S3. Source and firmware in [pico2w-lora24](pico2w-lora24/README.md). Known issue: the first frame sent after a start is lost.
+- [Test 6](docs/test-6/README.md), 2026-12-29, **steps 1 to 3 of 4 pass**: the ESP32-S3 sends as an ExpressLRS transmitter at 150 Hz, hopping over 80 channels, by itself from power-up. Not yet tried with a real ExpressLRS receiver.
 
 ## Running on power alone
 
